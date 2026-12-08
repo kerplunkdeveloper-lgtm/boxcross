@@ -1,6 +1,6 @@
 const multer = require("multer");
 
-// Use memory storage to stream files directly to Google Drive
+// Use memory storage to stream files directly to AWS S3
 const storage = multer.memoryStorage();
 
 // File filter: accept PDFs, MS Word docs, text documents, and images (JPG, PNG, WEBP, SVG)
@@ -36,7 +36,7 @@ const multerInstance = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 25 * 1024 * 1024, // 25MB max file limit for Google Drive uploads
+    fileSize: 25 * 1024 * 1024, // 25MB max file limit for S3 uploads
   },
 });
 

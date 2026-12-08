@@ -3,20 +3,16 @@ const http = require("http");
 const https = require("https");
 const mongoose = require("mongoose");
 const HiringApplication = require("../models/HiringApplication");
+const { GetObjectCommand } = require("@aws-sdk/client-s3");
+const s3Client = require("../config/s3");
 const cloudinary = require("../config/cloudinary");
 const { uploadToS3, deleteFromS3, isS3Key } = require("../config/s3Upload");
-const {
-  isGoogleDriveConfigured,
-  uploadFileToGoogleDrive,
-  getFileStreamFromGoogleDrive,
-  deleteFileFromGoogleDrive,
-} = require("../config/googleDrive");
 
 // --------------------------------------------------------------------------
-// S3 Helpers (new uploads) + Cloudinary helpers (old record cleanup)
+// S3 Helpers (all hiring uploads) + Cloudinary helpers (old record cleanup)
 // --------------------------------------------------------------------------
-const uploadResumeToS3 = async (fileBuffer, mimetype) => {
-  return await uploadToS3(fileBuffer, mimetype, "bxc_career_resumes");
+const uploadResumeToS3 = async (fileBuffer, mimetype, originalname = "") => {
+  return await uploadToS3(fileBuffer, mimetype, "bxc_career_resumes", originalname);
 };
 
 const deleteResumeFromCloudinary = async (publicId) => {
@@ -165,14 +161,14 @@ const submitApplication = async (req, res) => {
       });
     }
 
-    // File Upload handling (Section 5)
+    // File Upload handling (Section 5 — AWS S3)
     let resumeData = {
       url: resumeUrl ? String(resumeUrl).trim() : "",
       publicId: "",
       originalName: "",
       fileType: "",
       fileSize: 0,
-      storageProvider: isGoogleDriveConfigured() ? "google_drive" : "none",
+      storageProvider: "none",
       driveFileId: "",
       webViewLink: "",
       webContentLink: "",
@@ -192,80 +188,53 @@ const submitApplication = async (req, res) => {
       const auxFiles = uploadedFiles.filter((f) => f !== primaryFile);
 
       if (primaryFile) {
-        if (isGoogleDriveConfigured()) {
-          try {
-            const driveResult = await uploadFileToGoogleDrive({
-              fileBuffer: primaryFile.buffer,
-              originalname: primaryFile.originalname,
-              mimeType: primaryFile.mimetype,
-            });
-            resumeData = {
-              url: driveResult.webViewLink || driveResult.webContentLink,
-              publicId: driveResult.fileId,
-              driveFileId: driveResult.fileId,
-              originalName: primaryFile.originalname,
-              fileType: primaryFile.mimetype,
-              fileSize: driveResult.size,
-              storageProvider: "google_drive",
-              webViewLink: driveResult.webViewLink,
-              webContentLink: driveResult.webContentLink,
-            };
-          } catch (uploadError) {
-            console.error("Google Drive Upload Error:", uploadError.message);
-            return res.status(500).json({
-              success: false,
-              message:
-                "Failed to upload document to Google Drive: " +
-                uploadError.message,
-            });
-          }
-        } else {
-          // Google Drive not configured — fallback to AWS S3
-          try {
-            const s3Result = await uploadResumeToS3(primaryFile.buffer, primaryFile.mimetype);
-            resumeData = {
-              url: s3Result.url,
-              publicId: s3Result.key,
-              originalName: primaryFile.originalname,
-              fileType: primaryFile.mimetype,
-              fileSize: primaryFile.size || primaryFile.buffer.length,
-              storageProvider: "s3",
-              driveFileId: "",
-              webViewLink: s3Result.url,
-              webContentLink: s3Result.url,
-            };
-          } catch (s3Err) {
-            console.error("[Hiring API] S3 Upload Error:", s3Err.message);
-            return res.status(500).json({
-              success: false,
-              message: "Failed to upload resume to S3: " + s3Err.message,
-            });
-          }
+        try {
+          const s3Result = await uploadResumeToS3(
+            primaryFile.buffer,
+            primaryFile.mimetype,
+            primaryFile.originalname
+          );
+          resumeData = {
+            url: s3Result.url,
+            publicId: s3Result.key,
+            originalName: primaryFile.originalname,
+            fileType: primaryFile.mimetype,
+            fileSize: primaryFile.size || primaryFile.buffer.length,
+            storageProvider: "s3",
+            driveFileId: "",
+            webViewLink: s3Result.url,
+            webContentLink: s3Result.url,
+          };
+        } catch (s3Err) {
+          console.error("[Hiring API] S3 Upload Error:", s3Err.message);
+          return res.status(500).json({
+            success: false,
+            message: "Failed to upload resume to S3: " + s3Err.message,
+          });
         }
       }
 
-      // Process auxiliary files (e.g. certificates, applicant pictures)
+      // Process auxiliary files (e.g. certificates, applicant pictures) via AWS S3
       for (const auxFile of auxFiles) {
         try {
-          if (isGoogleDriveConfigured()) {
-            const auxDrive = await uploadFileToGoogleDrive({
-              fileBuffer: auxFile.buffer,
-              originalname: auxFile.originalname,
-              mimeType: auxFile.mimetype,
-            });
-            attachedFilesData.push({
-              url: auxDrive.webViewLink || auxDrive.webContentLink,
-              fileId: auxDrive.fileId,
-              originalName: auxFile.originalname,
-              fileType: auxFile.mimetype,
-              fileSize: auxDrive.size,
-              storageProvider: "google_drive",
-              webViewLink: auxDrive.webViewLink,
-              webContentLink: auxDrive.webContentLink,
-            });
-          }
+          const auxS3 = await uploadToS3(
+            auxFile.buffer,
+            auxFile.mimetype,
+            "bxc_career_attachments",
+            auxFile.originalname
+          );
+          attachedFilesData.push({
+            url: auxS3.url,
+            fileId: auxS3.key,
+            originalName: auxFile.originalname,
+            fileType: auxFile.mimetype,
+            fileSize: auxFile.size || auxFile.buffer.length,
+            storageProvider: "s3",
+            webViewLink: auxS3.url,
+            webContentLink: auxS3.url,
+          });
         } catch (auxErr) {
-          console.warn("Auxiliary file upload warning:", auxErr.message);
+          console.warn("Auxiliary S3 file upload warning:", auxErr.message);
         }
       }
     }
@@ -615,30 +584,22 @@ const deleteApplication = async (req, res) => {
       });
     }
 
-    // Delete stored resume from Google Drive or Cloudinary
-    if (application.resume) {
-      const isDrive =
-        application.resume.storageProvider === "google_drive" ||
-        Boolean(application.resume.driveFileId) ||
-        (application.resume.url &&
-          application.resume.url.includes("drive.google.com"));
-
-      const driveId =
-        application.resume.driveFileId ||
-        (isDrive ? application.resume.publicId : null);
-
-      if (isDrive && driveId) {
-        await deleteFileFromGoogleDrive(driveId);
-      } else if (application.resume.publicId) {
-        await deleteResumeFile(application.resume.publicId, application.resume.storageProvider);
-      }
+    // Delete stored resume from S3 (or legacy Cloudinary)
+    if (application.resume && application.resume.publicId) {
+      await deleteResumeFile(
+        application.resume.publicId,
+        application.resume.storageProvider
+      );
     }
 
-    // Delete any auxiliary files stored in Google Drive
+    // Delete any auxiliary files stored in S3
     if (Array.isArray(application.attachedFiles)) {
       for (const file of application.attachedFiles) {
-        if (file.fileId && file.storageProvider === "google_drive") {
-          await deleteFileFromGoogleDrive(file.fileId);
+        if (
+          file.fileId &&
+          (file.storageProvider === "s3" || isS3Key(file.fileId))
+        ) {
+          await deleteFromS3(file.fileId);
         }
       }
     }
@@ -847,20 +808,22 @@ const streamResume = async (req, res) => {
       else contentType = "application/pdf";
     }
 
-    // 1. If document is stored in Google Drive, stream directly from Google Drive API
-    const isGoogleDrive =
-      resume.storageProvider === "google_drive" ||
-      Boolean(resume.driveFileId) ||
-      (resume.url && resume.url.includes("drive.google.com"));
+    // 1. If document is stored in AWS S3, stream directly from S3
+    const isS3 =
+      resume.storageProvider === "s3" ||
+      isS3Key(resume.publicId) ||
+      (resume.url && resume.url.includes(".s3."));
 
-    const driveFileId =
-      resume.driveFileId || (isGoogleDrive ? resume.publicId : null);
-
-    if (isGoogleDrive && driveFileId && isGoogleDriveConfigured()) {
+    if (isS3 && resume.publicId) {
       try {
-        const driveMedia = await getFileStreamFromGoogleDrive(driveFileId);
+        const bucket =
+          process.env.AWS_S3_BUCKET_NAME ||
+          "boxandcross-media-360795764780-ap-south-1-an";
+        const s3Obj = await s3Client.send(
+          new GetObjectCommand({ Bucket: bucket, Key: resume.publicId })
+        );
 
-        res.setHeader("Content-Type", driveMedia.contentType || contentType);
+        res.setHeader("Content-Type", s3Obj.ContentType || contentType);
         res.setHeader(
           "Content-Disposition",
           `${isDownload ? "attachment" : "inline"}; filename="${encodeURIComponent(
@@ -869,14 +832,14 @@ const streamResume = async (req, res) => {
         );
         res.setHeader("Cache-Control", "private, max-age=3600");
 
-        if (driveMedia.contentLength) {
-          res.setHeader("Content-Length", driveMedia.contentLength);
+        if (s3Obj.ContentLength) {
+          res.setHeader("Content-Length", s3Obj.ContentLength);
         }
 
-        driveMedia.stream.pipe(res);
+        s3Obj.Body.pipe(res);
         return;
-      } catch (driveErr) {
-        console.error("Google Drive Stream Error:", driveErr.message);
+      } catch (s3Err) {
+        console.error("S3 Stream Resume Error:", s3Err.message);
         if (resume.url) {
           return res.redirect(resume.url);
         }
@@ -928,8 +891,8 @@ const streamResume = async (req, res) => {
     // Candidates URLs to try in order
     const urlsToTry = [];
 
-    // 1. Signed private download URL if publicId exists
-    if (resume.publicId) {
+    // 1. Signed private download URL if legacy Cloudinary publicId exists
+    if (!isS3 && resume.publicId) {
       try {
         const isDoc = [".doc", ".docx", ".txt", ".rtf"].includes(ext);
         const resourceType = isDoc
