@@ -33,6 +33,10 @@ const founderPlanRoutes = require("./routes/founderPlanRoutes");
 const founderPaymentRoutes = require("./routes/founderPaymentRoutes");
 const hiringRoutes = require("./routes/hiringRoutes");
 const feedbackRoutes = require("./routes/feedbackRoutes");
+const festivalBannerRoutes = require("./routes/festivalBannerRoutes");
+const newYearBannerRoutes = require("./routes/newYearBannerRoutes");
+const coreDealRoutes = require("./routes/coreDealRoutes");
+const offerVideoCardRoutes = require("./routes/offerVideoCardRoutes");
 
 
 // Connect to MongoDB
@@ -113,6 +117,10 @@ app.use("/api/founder-payments", founderPaymentRoutes);
 app.use("/api/hiring", hiringRoutes);
 app.use("/api/careers", hiringRoutes);
 app.use("/api/feedback", feedbackRoutes);
+app.use("/api/festival-banners", festivalBannerRoutes);
+app.use("/api/newyear-banners", newYearBannerRoutes);
+app.use("/api/core-deals", coreDealRoutes);
+app.use("/api/offer-videos", offerVideoCardRoutes);
 
 // Health check
 app.get("/", (req, res) => {

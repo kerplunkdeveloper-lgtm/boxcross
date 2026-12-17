@@ -107,6 +107,42 @@ export const updateBanner = (id, formData) => API.put(`/event-banners/${id}`, fo
 });
 export const deleteBanner = (id) => API.delete(`/event-banners/${id}`);
 
+// ──────────────── FESTIVAL SALES BANNERS API ────────────────
+
+export const getActiveFestivalBanners = () =>
+  API.get("/festival-banners", { params: { _t: Date.now() } });
+export const getAllFestivalBanners = () =>
+  API.get("/festival-banners/admin", { params: { _t: Date.now() } });
+export const createFestivalBanner = (formData) => API.post("/festival-banners", formData, {
+  headers: {
+    "Content-Type": "multipart/form-data",
+  },
+});
+export const updateFestivalBanner = (id, formData) => API.put(`/festival-banners/${id}`, formData, {
+  headers: {
+    "Content-Type": "multipart/form-data",
+  },
+});
+export const deleteFestivalBanner = (id) => API.delete(`/festival-banners/${id}`);
+
+// ──────────────── NEW YEAR OFFER BANNERS API ────────────────
+
+export const getActiveNewYearBanners = () =>
+  API.get("/newyear-banners", { params: { _t: Date.now() } });
+export const getAllNewYearBanners = () =>
+  API.get("/newyear-banners/admin", { params: { _t: Date.now() } });
+export const createNewYearBanner = (formData) => API.post("/newyear-banners", formData, {
+  headers: {
+    "Content-Type": "multipart/form-data",
+  },
+});
+export const updateNewYearBanner = (id, formData) => API.put(`/newyear-banners/${id}`, formData, {
+  headers: {
+    "Content-Type": "multipart/form-data",
+  },
+});
+export const deleteNewYearBanner = (id) => API.delete(`/newyear-banners/${id}`);
+
 // ──────────────── EVENTS LIST API ────────────────
 export const getEventsList = () => API.get("/events");
 export const getEventsListAdmin = () => API.get("/events/admin");
@@ -279,3 +315,27 @@ export const updateFeedback = (id, data) => API.patch(`/feedback/${id}`, data);
 export const deleteFeedback = (id) => API.delete(`/feedback/${id}`);
 
 export default API;
+
+// ──────────────── CORE DEAL (Festival / New Year offer pages) API ────────────────
+
+export const getCoreDeal = (offerKey) =>
+  API.get(`/core-deals/${offerKey}`, { params: { _t: Date.now() } });
+export const getCoreDealAdmin = (offerKey) =>
+  API.get(`/core-deals/${offerKey}/admin`, { params: { _t: Date.now() } });
+export const saveCoreDeal = (offerKey, data) =>
+  API.put(`/core-deals/${offerKey}`, data);
+
+// ──────────────── OFFER VIDEO CARDS (Festival / New Year offer pages) ────────────────
+
+export const getOfferVideos = (offerKey) =>
+  API.get(`/offer-videos/${offerKey}`, { params: { _t: Date.now() } });
+export const getOfferVideosAdmin = (offerKey) =>
+  API.get(`/offer-videos/${offerKey}/admin`, { params: { _t: Date.now() } });
+export const saveOfferVideo = (offerKey, slot, formData, onUploadProgress) =>
+  API.put(`/offer-videos/${offerKey}/${slot}`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress,
+    timeout: 0,
+  });
+export const deleteOfferVideo = (offerKey, slot) =>
+  API.delete(`/offer-videos/${offerKey}/${slot}`);

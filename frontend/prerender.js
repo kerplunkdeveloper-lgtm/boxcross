@@ -55,7 +55,8 @@ const filesToCopy = [
   { src: 'og-events.jpg', dest: 'og-events.jpg' },
   { src: 'og-community.jpg', dest: 'og-community.jpg' },
   { src: 'og-founding100.jpg', dest: 'og-founding100.jpg' },
-  { src: 'og-feedback.jpg', dest: 'og-feedback.jpg' }
+  { src: 'og-feedback.jpg', dest: 'og-feedback.jpg' },
+  { src: 'og-festival-sale.jpg', dest: 'og-festival-sale.jpg' }
 ];
 
 filesToCopy.forEach(file => {
@@ -224,6 +225,36 @@ async function runPrerender() {
       image: 'https://membership.boxandcross.com/og-membership.png',
       imageAlt: 'Box and Cross Core Membership',
       url: 'https://membership.boxandcross.com/core'
+    },
+    {
+      path: 'biggest-festival-sales',
+      title: 'Biggest Fitness Sale | 12 Months + 1 On Us at ₹14,999 – Box & Cross',
+      description: 'Biggest Fitness Sale at Box & Cross! Get 12 months + 1 month on us for just ₹14,999. Choose your CORE – Boxing, Strength or HYROX Training – with coached sessions and full performance arena access. Limited time offer.',
+      image: 'https://membership.boxandcross.com/og-festival-sale.jpg',
+      imageType: 'image/jpeg',
+      imageWidth: '1068',
+      imageHeight: '1473',
+      imageAlt: 'Biggest Fitness Sale – 12 Months + 1 On Us at ₹14,999. Choose your CORE: Boxing, Strength, HYROX Training',
+      url: 'https://membership.boxandcross.com/biggest-festival-sales'
+    },
+    {
+      path: 'biggestfestivalsales',
+      title: 'Biggest Fitness Sale | 12 Months + 1 On Us at ₹14,999 – Box & Cross',
+      description: 'Biggest Fitness Sale at Box & Cross! Get 12 months + 1 month on us for just ₹14,999. Choose your CORE – Boxing, Strength or HYROX Training – with coached sessions and full performance arena access. Limited time offer.',
+      image: 'https://membership.boxandcross.com/og-festival-sale.jpg',
+      imageType: 'image/jpeg',
+      imageWidth: '1068',
+      imageHeight: '1473',
+      imageAlt: 'Biggest Fitness Sale – 12 Months + 1 On Us at ₹14,999. Choose your CORE: Boxing, Strength, HYROX Training',
+      url: 'https://membership.boxandcross.com/biggest-festival-sales'
+    },
+    {
+      path: 'newyear-offer',
+      title: 'New Year Offer & Exclusive Plans | Box & Cross',
+      description: 'Explore exclusive New Year Offer membership plans and special training deals at Box & Cross Performance Arena.',
+      image: 'https://membership.boxandcross.com/og-membership.png',
+      imageAlt: 'Box & Cross New Year Offer',
+      url: 'https://membership.boxandcross.com/newyear-offer'
     },
     {
       path: 'feedback',

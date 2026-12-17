@@ -9,6 +9,7 @@ import {
   Crown,
   Sparkles,
   Image,
+  Video,
   FileText,
   BookOpen,
   MessageSquare,
@@ -64,6 +65,14 @@ const DashboardSidebar = ({
     );
   });
 
+  const [festivalSalesOpen, setFestivalSalesOpen] = useState(() => {
+    return location.pathname.includes("/festival-sales");
+  });
+
+  const [newYearOfferOpen, setNewYearOfferOpen] = useState(() => {
+    return location.pathname.includes("/newyear-offer");
+  });
+
   const [enquiriesOpen, setEnquiriesOpen] = useState(() => {
     return (
       location.pathname.includes("/homec1") ||
@@ -112,6 +121,8 @@ const DashboardSidebar = ({
       p.includes("/event-payments") ||
       p.includes("/event-participants")
     ) setEventsOpen(true);
+    if (p.includes("/festival-sales")) setFestivalSalesOpen(true);
+    if (p.includes("/newyear-offer")) setNewYearOfferOpen(true);
     if (
       p.includes("/homec1") ||
       p.includes("/homec2") ||
@@ -288,6 +299,7 @@ const DashboardSidebar = ({
                     <NavLink
                       key={sub.path}
                       to={sub.path}
+                      end
                       onClick={closeSidebarOnMobile}
                       className={({ isActive }) =>
                         `w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-[11px] font-medium tracking-wide transition-all duration-150 cursor-pointer ${getSubItemClass(
@@ -487,6 +499,73 @@ const DashboardSidebar = ({
             })}
           </div>
         </div>
+
+        {/* SECTION: FESTIVAL BIGGEST SALE */}
+        {isAdmin && (
+          <div>
+            {renderSectionHeader("Festival Biggest Sale")}
+            <div className="space-y-0.5">
+              {/* Festival Sale Accordion / Flyout */}
+              {renderDropdownGroup({
+                title: "Festival Sale",
+                icon: Sparkles,
+                isOpen: festivalSalesOpen,
+                setIsOpen: setFestivalSalesOpen,
+                pathMatch: ["/festival-sales"],
+                items: [
+                  {
+                    name: "Festival Sales Banner",
+                    path: "/dashboard/festival-sales",
+                    icon: Image,
+                  },
+                  {
+                    name: "Festival CORE Deal",
+                    path: "/dashboard/festival-sales/core-deal",
+                    icon: Sparkles,
+                  },
+                  {
+                    name: "Festival Video Cards",
+                    path: "/dashboard/festival-sales/videos",
+                    icon: Video,
+                  },
+                ],
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* SECTION: NEW YEAR OFFER */}
+        {isAdmin && (
+          <div>
+            {renderSectionHeader("New Year Offer")}
+            <div className="space-y-0.5">
+              {renderDropdownGroup({
+                title: "New Year Offer",
+                icon: Sparkles,
+                isOpen: newYearOfferOpen,
+                setIsOpen: setNewYearOfferOpen,
+                pathMatch: ["/newyear-offer"],
+                items: [
+                  {
+                    name: "New Year Offer Banner",
+                    path: "/dashboard/newyear-offer",
+                    icon: Image,
+                  },
+                  {
+                    name: "New Year CORE Deal",
+                    path: "/dashboard/newyear-offer/core-deal",
+                    icon: Sparkles,
+                  },
+                  {
+                    name: "New Year Video Cards",
+                    path: "/dashboard/newyear-offer/videos",
+                    icon: Video,
+                  },
+                ],
+              })}
+            </div>
+          </div>
+        )}
 
         {/* SECTION 2: MANAGEMENT */}
         {isAdmin && (

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   X,
   Smartphone,
@@ -21,7 +21,7 @@ import {
 } from "../api/api";
 import { toast } from "react-hot-toast";
 
-const RazorpayMembershipModal = ({ isOpen, onClose, planDetails }) => {
+const RazorpayMembershipModal = ({ isOpen, onClose, planDetails, prefill }) => {
   const { user: authUser, setUser: setAuthUser } = useAuth();
   const [step, setStep] = useState(1);
   const [payState, setPayState] = useState("idle");
@@ -30,6 +30,7 @@ const RazorpayMembershipModal = ({ isOpen, onClose, planDetails }) => {
 
   const [user, setUser] = useState({ name: "", phone: "", email: "" });
   const [errors, setErrors] = useState({});
+  const autoStarted = useRef(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -38,13 +39,19 @@ const RazorpayMembershipModal = ({ isOpen, onClose, planDetails }) => {
       setCreatedOrder(null);
       setLoading(false);
       setUser({
-        name: "",
-        email: "",
-        phone: "",
+        name: prefill?.name || "",
+        email: prefill?.email || "",
+        phone: prefill?.phone || "",
       });
       setErrors({});
+      // Details already collected on the page: create the order and go straight to payment
+      if (!autoStarted.current && prefill?.name && prefill?.phone && prefill?.email) {
+        autoStarted.current = true;
+        createOrder(prefill);
+      }
       document.body.style.overflow = "hidden";
     } else {
+      autoStarted.current = false;
       document.body.style.overflow = "auto";
     }
     return () => {
@@ -62,21 +69,25 @@ const RazorpayMembershipModal = ({ isOpen, onClose, planDetails }) => {
     return Object.keys(e).length === 0;
   };
 
-  const handleContinue = async (e) => {
+  const handleContinue = (e) => {
     e.preventDefault();
     if (!validate()) return;
+    createOrder(user);
+  };
 
+  async function createOrder(details) {
     setLoading(true);
     const toastId = toast.loading("Saving details and creating order...");
 
     try {
-      const priceNum = parseFloat(planDetails?.price.replace(/,/g, "")) || 0;
+      const priceNum =
+        parseFloat(String(planDetails?.price || 0).replace(/,/g, "")) || 0;
       const monthsVal = planDetails?.monthsVal || 1;
 
       const { data } = await createPayment({
-        name: user.name,
-        phone: user.phone,
-        email: user.email,
+        name: details.name,
+        phone: details.phone,
+        email: details.email,
         planName: planDetails?.name || "Membership Plan",
         price: priceNum,
         durationMonths: monthsVal,
@@ -95,7 +106,7 @@ const RazorpayMembershipModal = ({ isOpen, onClose, planDetails }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const loadRazorpayScript = () => {
     return new Promise((resolve) => {

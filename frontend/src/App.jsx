@@ -84,6 +84,12 @@ const DashboardHiring = lazy(() => import("./pages/DashboardHiring"));
 const Feedback = lazy(() => import("./pages/feedback/Feedback"));
 const FeedbackQR = lazy(() => import("./pages/feedback/FeedbackQR"));
 const DashboardFeedback = lazy(() => import("./pages/DashboardFeedback"));
+const FestivalSales = lazy(() => import("./pages/FestivalSales"));
+const DashboardFestivalSales = lazy(() => import("./pages/DashboardFestivalSales"));
+const DashboardCoreDeal = lazy(() => import("./pages/DashboardCoreDeal"));
+const DashboardOfferVideos = lazy(() => import("./pages/DashboardOfferVideos"));
+const NewYearOffer = lazy(() => import("./pages/NewYearOffer"));
+const DashboardNewYearOffer = lazy(() => import("./pages/DashboardNewYearOffer"));
 
 // import LeadModal from "./Components/LeadModal";
 
@@ -229,6 +235,8 @@ const App = () => {
                   <Route path="/work-format" element={<WorkFormat />} />
                   <Route path="/workout-formats" element={<WorkFormat />} />
                   <Route path="/workformat" element={<WorkFormat />} />
+                  <Route path="/boxing" element={<WorkFormat />} />
+                  <Route path="/performance-boxing" element={<WorkFormat />} />
                   <Route path="/events" element={<Eventpage />} />
                   <Route path="/events/:id" element={<Eventpage />} />
                   <Route path="/community" element={<Community />} />
@@ -248,6 +256,13 @@ const App = () => {
 
                 {/* Routes WITHOUT Navbar and Footer */}
                 {/* <Route path="/" element={<Commingsoon />} /> */}
+                <Route path="/biggest-festival-sales" element={<FestivalSales />} />
+                <Route path="/biggestfestivalsales" element={<FestivalSales />} />
+                <Route path="/festival-sales" element={<Navigate to="/biggest-festival-sales" replace />} />
+                <Route path="/festivalsales" element={<Navigate to="/biggest-festival-sales" replace />} />
+                <Route path="/newyear-offer" element={<NewYearOffer />} />
+                <Route path="/new-year-offer" element={<Navigate to="/newyear-offer" replace />} />
+                <Route path="/newyearoffer" element={<Navigate to="/newyear-offer" replace />} />
                 <Route path="/Founding100access" element={<Memfound />} />
                 <Route path="/founding100access" element={<Memfound />} />
                 <Route path="/memfound" element={<Navigate to="/Founding100access" replace />} />
@@ -325,6 +340,14 @@ const App = () => {
                   <Route path="hiring-details" element={<Navigate to="/dashboard/hiring" replace />} />
                   {/* Anonymous member feedback */}
                   <Route path="feedback" element={<DashboardFeedback />} />
+                  {/* Festival Sales Banners */}
+                  <Route path="festival-sales" element={<DashboardFestivalSales />} />
+                  <Route path="festival-sales/core-deal" element={<DashboardCoreDeal offerKey="festival" />} />
+                  <Route path="festival-sales/videos" element={<DashboardOfferVideos offerKey="festival" />} />
+                  {/* New Year Offer Banners */}
+                  <Route path="newyear-offer" element={<DashboardNewYearOffer />} />
+                  <Route path="newyear-offer/core-deal" element={<DashboardCoreDeal offerKey="newyear" />} />
+                  <Route path="newyear-offer/videos" element={<DashboardOfferVideos offerKey="newyear" />} />
                 </Route>
               </Routes>
             </Suspense>
