@@ -201,10 +201,14 @@ const PickYourTicket = () => {
         </motion.div>
 
         {/* Ticket cards */}
-        <div role="radiogroup" aria-label="Ticket type" className="mt-8 grid gap-4 sm:grid-cols-3">
+        <div role="radiogroup" aria-label="Ticket type" className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
           {cards.map((k) => {
             const c = cfg.tickets[k];
             const active = type === k;
+            const sub =
+              k === "solo" ? "1 person · Early bird" : k === "couple" ? "2 people" : c.min ? `${c.min}+ people` : "Friend crews & teams";
+            const note =
+              k === "solo" ? (c.regularPrice ? `Regular ${inr(c.regularPrice)}` : "") : k === "couple" ? "One ticket for two" : "Per person";
             return (
               <button
                 key={k}
@@ -212,38 +216,30 @@ const PickYourTicket = () => {
                 role="radio"
                 aria-checked={active}
                 onClick={() => setType(k)}
-                className={`relative overflow-hidden rounded-2xl border p-5 text-left transition cursor-pointer ${
+                className={`flex items-center justify-between gap-4 rounded-2xl border p-4 text-left transition cursor-pointer sm:flex-col sm:items-start sm:justify-start sm:gap-0 sm:p-5 ${
                   active
-                    ? "border-[#ccf141] bg-[#ccf141]/[0.07] shadow-[0_0_30px_rgba(204,241,65,0.2)]"
+                    ? "border-[#ccf141] bg-[#ccf141]/[0.08] shadow-[0_0_28px_rgba(204,241,65,0.22)]"
                     : "border-white/12 bg-white/[0.03] hover:border-[#ccf141]/50"
                 }`}
               >
-                {active && (
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-[-150%] -z-0 animate-[spin_5s_linear_infinite] opacity-25 motion-reduce:animate-none"
-                    style={{ background: "conic-gradient(from 0deg, transparent 0deg, transparent 220deg, #ccf141 310deg, #fff 345deg, #ccf141 360deg)" }} />
-                )}
-                <div className="relative">
-                  <p className="text-3xl font-black uppercase" style={headingFont}>{c.label}</p>
-                  <p className="mt-1 text-sm text-white/65">
-                    {k === "solo" && "1 person · Early bird"}
-                    {k === "couple" && "2 people"}
-                    {k === "group" && (c.min ? `${c.min}+ people` : "Friend crews and office teams")}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                        active ? "border-[#ccf141] bg-[#ccf141]" : "border-white/30"
+                      }`}
+                    >
+                      {active && <span className="h-2 w-2 rounded-full bg-black" />}
+                    </span>
+                    <p className="text-2xl font-black uppercase leading-none sm:text-3xl" style={headingFont}>{c.label}</p>
+                  </div>
+                  <p className="mt-1.5 pl-[30px] text-sm text-white/65">{sub}</p>
+                </div>
+                <div className="shrink-0 text-right sm:mt-4 sm:text-left">
+                  <p className="text-3xl font-black leading-none text-[#ccf141] sm:text-4xl" style={headingFont}>
+                    {k === "group" && !c.price ? <span className="text-xl sm:text-2xl">On request</span> : inr(c.price)}
                   </p>
-                  <p className="mt-3 text-4xl font-black text-[#ccf141]" style={headingFont}>
-                    {k === "group" && !c.price ? (
-                      <span className="text-2xl">Price on request</span>
-                    ) : (
-                      <>
-                        {inr(c.price)}
-                        {c.perPerson && <span className="ml-1 text-base text-[#ccf141]/80">/ person</span>}
-                      </>
-                    )}
-                  </p>
-                  <p className="mt-2 text-xs text-white/55">
-                    {k === "solo" && c.regularPrice && `Early-bird price. Regular ${inr(c.regularPrice)}.`}
-                    {k === "couple" && "One ticket for the two of you."}
-                    {k === "group" && "Friend crews and office teams."}
-                  </p>
+                  {note && <p className="mt-1.5 text-xs text-white/55">{note}</p>}
                 </div>
               </button>
             );
@@ -252,7 +248,7 @@ const PickYourTicket = () => {
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_1fr]">
           {/* Your booking */}
-          <div className="rounded-2xl border border-[#ccf141]/60 bg-[#050509] p-5 sm:p-7">
+          <div className={`${ticket ? "order-1" : "order-2"} rounded-2xl border border-[#ccf141]/60 bg-[#050509] p-4 sm:p-7`}>
             <AnimatePresence mode="wait">
               {ticket ? (
                 <motion.div key="done" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="text-center">
@@ -273,8 +269,11 @@ const PickYourTicket = () => {
                 </motion.div>
               ) : (
                 <motion.div key="book" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                  <p className="text-xs font-black uppercase tracking-[0.25em] text-[#ccf141]" style={headingFont}>Your booking</p>
-                  <div className="mt-3 flex items-center justify-between gap-3">
+                  <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.25em] text-[#ccf141]" style={headingFont}>
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ccf141] text-[11px] text-black">2</span>
+                    Review &amp; pay
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                     <h3 className="text-2xl sm:text-3xl font-black uppercase" style={headingFont}>{t.label} ticket</h3>
                     {type === "group" && (
                       <div className="flex items-center gap-2">
@@ -310,10 +309,12 @@ const PickYourTicket = () => {
           </div>
 
           {/* Details + enquiry */}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
-            <p className="text-xs font-black uppercase tracking-[0.2em] text-[#ccf141]" style={headingFont}>
-              Your details · crew booking or a question?
+          <div className={`${ticket ? "order-2" : "order-1"} rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-7`}>
+            <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-[#ccf141]" style={headingFont}>
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ccf141] text-[11px] text-black">1</span>
+              Your details
             </p>
+            <p className="mt-1 text-xs text-white/50">Crew booking or a question? Use Submit or WhatsApp below.</p>
             <div className="mt-4 space-y-4">
               <label className="block text-sm font-semibold">Full name
                 <input className={`${inputCls} mt-1.5 font-normal`} placeholder="Your name" value={form.name} onChange={set("name")} autoComplete="name" />
@@ -329,6 +330,7 @@ const PickYourTicket = () => {
                 <input type="checkbox" checked={form.consent} onChange={set("consent")} className="mt-1 h-5 w-5 shrink-0 accent-[#ccf141]" />
                 <span>I am 18+ and agree that BXC may call or WhatsApp me about this booking.</span>
               </label>
+              <div className="grid gap-3 min-[420px]:grid-cols-2">
               <button type="button" onClick={hold} disabled={holding}
                 className="w-full cursor-pointer rounded-lg border border-white/70 py-3.5 text-sm font-black uppercase tracking-wide transition hover:border-[#ccf141] hover:text-[#ccf141] disabled:opacity-50"
                 style={headingFont}>
@@ -336,8 +338,9 @@ const PickYourTicket = () => {
               </button>
               <a href={whatsappHref} target="_blank" rel="noopener noreferrer"
                 className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 py-3.5 text-sm font-bold uppercase tracking-wide transition hover:border-[#ccf141] hover:text-[#ccf141]">
-                <MessageCircle className="h-4 w-4 text-[#ccf141]" /> Book on WhatsApp
+                <MessageCircle className="h-4 w-4 text-[#ccf141]" /> WhatsApp
               </a>
+              </div>
             </div>
           </div>
         </div>

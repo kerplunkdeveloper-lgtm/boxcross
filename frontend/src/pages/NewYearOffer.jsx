@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { ArrowRight } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import FestivalNavbar from "../Components/FestivalNavbar";
 import NewYearOfferBanner from "../Components/NewYearOfferBanner";
@@ -20,6 +22,19 @@ const SEO_DESC =
 const OG_IMAGE = `${BASE_URL}/og-membership.png`;
 
 const NewYearOffer = () => {
+  // hide the bar while the ticket section itself is on screen
+  const [ticketsInView, setTicketsInView] = useState(false);
+  useEffect(() => {
+    const el = document.getElementById("tickets");
+    if (!el || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver(([e]) => setTicketsInView(e.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const goToTickets = () =>
+    document.getElementById("tickets")?.scrollIntoView({ behavior: "smooth", block: "start" });
+
   return (
     <div className="w-full overflow-x-hidden bg-black text-white min-h-screen scroll-smooth">
       <Helmet>
@@ -87,6 +102,33 @@ const NewYearOffer = () => {
         </picture>
       </section>
 
+      {/* Fixed bottom "Book tickets" bar */}
+      {createPortal(
+        <div
+          className={`fixed bottom-0 inset-x-0 z-[9970] border-t-2 border-[#d4ff00] bg-gradient-to-b from-[#12121c] to-[#07070f] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] transition-transform duration-300 ${
+            ticketsInView ? "translate-y-full" : "translate-y-0"
+          }`}
+          style={{ fontFamily: '"BrutalTypeBold", Impact, sans-serif' }}
+        >
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-4">
+            <div className="min-w-0 uppercase leading-tight">
+              <p className="truncate text-[11px] sm:text-sm tracking-[0.15em] text-white/70">Fitness Rave 2027 · 31 Dec</p>
+              <p className="text-xl sm:text-2xl tracking-wide text-[#d4ff00]">Tickets open</p>
+            </div>
+            <button
+              type="button"
+              onClick={goToTickets}
+              className="group flex shrink-0 items-center gap-2 rounded-xl bg-[#d4ff00] px-6 py-3.5 text-base font-bold uppercase tracking-wide text-black shadow-[0_0_24px_rgba(212,255,0,0.35)] transition hover:brightness-110 active:scale-95 sm:px-10 sm:text-lg"
+            >
+              Book ticket
+              <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
+      {/* spacer so the bar never covers the last section */}
+      <div className="h-[calc(5rem+env(safe-area-inset-bottom))]" />
     </div>
   );
 };

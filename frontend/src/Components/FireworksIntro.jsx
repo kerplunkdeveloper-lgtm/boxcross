@@ -328,7 +328,7 @@ const FireworksIntro = () => {
           return setMuted((m) => !m);
         }}
         aria-label={muted ? "Unmute fireworks sound" : "Mute fireworks sound"}
-        className={`fixed bottom-5 left-5 z-[9981] flex items-center gap-2 rounded-full border border-[#ccf141]/60 bg-black/75 px-4 py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wide text-[#ccf141] backdrop-blur transition hover:bg-[#ccf141] hover:text-black cursor-pointer ${
+        className={`fixed bottom-24 left-5 z-[9981] flex items-center gap-2 rounded-full border border-[#ccf141]/60 bg-black/75 px-4 py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wide text-[#ccf141] backdrop-blur transition hover:bg-[#ccf141] hover:text-black cursor-pointer ${
           locked && !muted ? "animate-pulse" : ""
         }`}
         style={{ fontFamily: '"BrutalTypeBold", Impact, sans-serif' }}

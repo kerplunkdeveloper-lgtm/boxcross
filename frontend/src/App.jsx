@@ -150,7 +150,7 @@ const RoutePreloader = ({ setIsLoading }) => {
 // Hide the back-to-top / WhatsApp floating buttons on the festival sale page
 const FloatingActionsGate = () => {
   const { pathname } = useLocation();
-  if (/^\/(biggest-?festival-?sales|festival-?sales)/i.test(pathname)) return null;
+  if (/^\/(biggest-?festival-?sales|festival-?sales|new-?year-?offer|newyear-ticket)/i.test(pathname)) return null;
   return <FloatingActions />;
 };
 
