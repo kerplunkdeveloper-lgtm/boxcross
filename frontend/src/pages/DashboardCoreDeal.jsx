@@ -6,7 +6,6 @@ import { DEFAULT_CORE_DEAL } from "../Components/coreDealDefaults";
 
 const OFFERS = {
   festival: { title: "Festival Sale", livePath: "/biggest-festival-sales" },
-  newyear: { title: "New Year Offer", livePath: "/newyear-offer" },
 };
 
 // Programme ids are tied to the cards in WorkFormatOffer.jsx

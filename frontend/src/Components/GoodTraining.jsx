@@ -36,7 +36,7 @@ const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
 
 const GoodTraining = () => {
   return (
-    <section className="relative w-full overflow-hidden bg-[#0a0a0a] text-white border-t border-white/10 py-14 sm:py-20 lg:py-24">
+    <section className="relative w-full overflow-hidden bg-[#0a0a0a] text-white border-t border-white/10 py-10 sm:py-20 lg:py-24">
       {/* Ambient glow */}
       <div className="pointer-events-none absolute -top-32 -left-24 h-80 w-80 rounded-full bg-[#ccf141]/10 blur-[120px]" />
       <div className="pointer-events-none absolute -bottom-32 right-0 h-96 w-96 rounded-full bg-[#ccf141]/[0.06] blur-[130px]" />

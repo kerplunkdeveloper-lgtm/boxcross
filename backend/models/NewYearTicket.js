@@ -1,0 +1,42 @@
+const mongoose = require("mongoose");
+
+const newYearTicketSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    phone: { type: String, required: true, trim: true },
+    email: { type: String, trim: true, default: "" },
+
+    ticketType: { type: String, enum: ["solo", "couple", "group"], required: true },
+    people: { type: Number, required: true, min: 1 },
+    amount: { type: Number, default: 0 }, // ₹ (0 for enquiries)
+
+    // pending → success / failed   |   enquiry = "hold my spot" (no payment)
+    paymentStatus: {
+      type: String,
+      enum: ["enquiry", "pending", "success", "failed"],
+      default: "pending",
+    },
+    razorpayOrderId: { type: String, index: true, sparse: true },
+    razorpayPaymentId: { type: String },
+    paidAt: { type: Date },
+
+    // What the QR code encodes. Only created once payment succeeds.
+    ticketCode: { type: String, unique: true, sparse: true },
+
+    // Attendance: one scan admits one person, up to `people`
+    checkedInCount: { type: Number, default: 0 },
+    checkIns: [{ at: { type: Date, default: Date.now }, by: { type: String } }],
+
+    // WhatsApp ticket delivery
+    whatsappStatus: { type: String, enum: ["none", "sending", "sent", "failed"], default: "none" },
+    whatsappError: { type: String, default: "" },
+    whatsappMessageId: { type: String, default: "" },
+    whatsappSentAt: { type: Date },
+
+    consent: { type: Boolean, default: false },
+    notes: { type: String, default: "" },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model("NewYearTicket", newYearTicketSchema);

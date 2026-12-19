@@ -7,7 +7,7 @@ import {
 import { getPayments, deletePayment } from "../api/api";
 import { toast } from "react-hot-toast";
 
-const DashboardPayments = () => {
+const DashboardPayments = ({ source = "" }) => {
   const { user } = useAuth();
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,7 +20,9 @@ const DashboardPayments = () => {
       if (shouldShow) setLoading(true);
       const { data } = await getPayments();
       if (data.success) {
-        setPayments(data.data);
+        setPayments(
+          source ? data.data.filter((p) => p.source === source) : data.data,
+        );
       }
     } catch (error) {
       console.error("Error fetching payment transactions", error);

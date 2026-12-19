@@ -7,7 +7,7 @@ const crypto = require("crypto");
 // @access  Public
 exports.createPayment = async (req, res) => {
   try {
-    const { name, phone, email, planName, price, durationMonths } = req.body;
+    const { name, phone, email, planName, price, durationMonths, source } = req.body;
 
     if (!name || !phone || !email || !planName || !price || !durationMonths) {
       return res.status(400).json({
@@ -50,7 +50,8 @@ exports.createPayment = async (req, res) => {
       durationMonths,
       transactionId: order.id,
       paymentStatus: "pending",
-      paymentMethod: "Razorpay"
+      paymentMethod: "Razorpay",
+      source: source ? String(source) : ""
     });
 
     res.status(201).json({

@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Volume2, VolumeX, Clock } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getActiveFestivalBanners } from "../api/api";
 
 const FestivalSalesBanner = () => {
-  const navigate = useNavigate();
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -182,9 +180,7 @@ const FestivalSalesBanner = () => {
             initial="enter"
             animate="center"
             exit="exit"
-            onClick={() => navigate("/")}
-            className="relative w-full cursor-pointer"
-            title="Go to Home"
+            className="relative w-full"
           >
             {activeMediaType === "video" ? (
               <video
@@ -223,35 +219,6 @@ const FestivalSalesBanner = () => {
             )}
           </motion.div>
         </AnimatePresence>
-      )}
-
-      {!loading && displayBanners.length > 0 && (
-        <button
-          type="button"
-          onClick={() =>
-            document
-              .getElementById("goal-game")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" })
-          }
-          className="group relative z-20 mx-auto mt-5 mb-5 flex w-fit overflow-hidden rounded-full p-[2.5px] shadow-[0_0_30px_rgba(204,241,65,0.35)] cursor-pointer md:absolute md:mx-0 md:my-0 md:right-24 md:bottom-8"
-        >
-          {/* Spinning neon border beam */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-[-150%] animate-[spin_3s_linear_infinite]"
-            style={{
-              background:
-                "conic-gradient(from 0deg, transparent 0deg, transparent 220deg, #ccf141 310deg, #ffffff 345deg, #ccf141 360deg)",
-            }}
-          />
-          <span
-            className="relative flex items-center gap-2 rounded-full bg-black px-6 py-2.5 md:px-8 md:py-3 text-sm md:text-base font-black uppercase tracking-wider text-[#ccf141] transition-colors group-hover:bg-[#ccf141] group-hover:text-black"
-            style={{ fontFamily: '"BrutalTypeBold", Impact, sans-serif' }}
-          >
-            Get Access
-            <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </span>
-        </button>
       )}
 
       {!loading && displayBanners.length > 1 && (

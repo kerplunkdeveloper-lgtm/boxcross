@@ -21,7 +21,7 @@ import {
 } from "../api/api";
 import { toast } from "react-hot-toast";
 
-const RazorpayMembershipModal = ({ isOpen, onClose, planDetails, prefill }) => {
+const RazorpayMembershipModal = ({ isOpen, onClose, planDetails, prefill, source }) => {
   const { user: authUser, setUser: setAuthUser } = useAuth();
   const [step, setStep] = useState(1);
   const [payState, setPayState] = useState("idle");
@@ -91,6 +91,7 @@ const RazorpayMembershipModal = ({ isOpen, onClose, planDetails, prefill }) => {
         planName: planDetails?.name || "Membership Plan",
         price: priceNum,
         durationMonths: monthsVal,
+        source,
       });
 
       if (data.success) {

@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Volume2, VolumeX, Clock } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getActiveNewYearBanners } from "../api/api";
 
 const NewYearOfferBanner = () => {
-  const navigate = useNavigate();
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -182,9 +180,7 @@ const NewYearOfferBanner = () => {
             initial="enter"
             animate="center"
             exit="exit"
-            onClick={() => navigate("/")}
-            className="relative w-full cursor-pointer"
-            title="Go to Home"
+            className="relative w-full"
           >
             {activeMediaType === "video" ? (
               <video
@@ -194,13 +190,13 @@ const NewYearOfferBanner = () => {
                 loop
                 muted={isMuted}
                 playsInline
-                className="w-full h-auto block"
+                className="w-full h-auto block md:h-[100svh] md:min-h-[560px] md:max-h-[920px] md:object-cover md:object-center"
               />
             ) : (
               <img
                 src={activeMediaUrl}
                 alt={currentBanner.title || "New Year Offer"}
-                className="w-full h-auto block"
+                className="w-full h-auto block md:h-[100svh] md:min-h-[560px] md:max-h-[920px] md:object-cover md:object-center"
               />
             )}
 

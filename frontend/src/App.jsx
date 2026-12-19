@@ -90,6 +90,8 @@ const DashboardCoreDeal = lazy(() => import("./pages/DashboardCoreDeal"));
 const DashboardOfferVideos = lazy(() => import("./pages/DashboardOfferVideos"));
 const NewYearOffer = lazy(() => import("./pages/NewYearOffer"));
 const DashboardNewYearOffer = lazy(() => import("./pages/DashboardNewYearOffer"));
+const NewYearTicketView = lazy(() => import("./pages/NewYearTicketView"));
+const DashboardNewYearTickets = lazy(() => import("./pages/DashboardNewYearTickets"));
 
 // import LeadModal from "./Components/LeadModal";
 
@@ -145,6 +147,13 @@ const RoutePreloader = ({ setIsLoading }) => {
 };
 
 // URL Restriction Guard: When user enters /Founding100access, they cannot leave to other public pages
+// Hide the back-to-top / WhatsApp floating buttons on the festival sale page
+const FloatingActionsGate = () => {
+  const { pathname } = useLocation();
+  if (/^\/(biggest-?festival-?sales|festival-?sales)/i.test(pathname)) return null;
+  return <FloatingActions />;
+};
+
 const MemfoundGuard = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -207,7 +216,7 @@ const App = () => {
             <ScrollToTop />
             <MemfoundGuard />
             <RoutePreloader setIsLoading={setIsLoading} />
-            {!isLoading && <FloatingActions />}
+            {!isLoading && <FloatingActionsGate />}
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 {/* Routes WITH Navbar and Footer */}
@@ -261,6 +270,7 @@ const App = () => {
                 <Route path="/festival-sales" element={<Navigate to="/biggest-festival-sales" replace />} />
                 <Route path="/festivalsales" element={<Navigate to="/biggest-festival-sales" replace />} />
                 <Route path="/newyear-offer" element={<NewYearOffer />} />
+                <Route path="/newyear-ticket/:code" element={<NewYearTicketView />} />
                 <Route path="/new-year-offer" element={<Navigate to="/newyear-offer" replace />} />
                 <Route path="/newyearoffer" element={<Navigate to="/newyear-offer" replace />} />
                 <Route path="/Founding100access" element={<Memfound />} />
@@ -300,6 +310,7 @@ const App = () => {
                   <Route path="bookings" element={<DashboardBookings />} />
                   <Route path="memberships" element={<DashboardMemberships />} />
                   <Route path="payments" element={<DashboardPayments />} />
+                  <Route path="festival-sales/payments" element={<DashboardPayments source="festival" />} />
                   <Route path="events" element={<DashboardEvents />} />
                   <Route path="events-list" element={<DashboardEventsList />} />
                   <Route path="event-payments" element={<DashboardEventPayments />} />
@@ -346,8 +357,7 @@ const App = () => {
                   <Route path="festival-sales/videos" element={<DashboardOfferVideos offerKey="festival" />} />
                   {/* New Year Offer Banners */}
                   <Route path="newyear-offer" element={<DashboardNewYearOffer />} />
-                  <Route path="newyear-offer/core-deal" element={<DashboardCoreDeal offerKey="newyear" />} />
-                  <Route path="newyear-offer/videos" element={<DashboardOfferVideos offerKey="newyear" />} />
+                  <Route path="newyear-offer/party-payments" element={<DashboardNewYearTickets />} />
                 </Route>
               </Routes>
             </Suspense>

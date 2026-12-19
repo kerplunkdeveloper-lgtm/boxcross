@@ -339,3 +339,16 @@ export const saveOfferVideo = (offerKey, slot, formData, onUploadProgress) =>
   });
 export const deleteOfferVideo = (offerKey, slot) =>
   API.delete(`/offer-videos/${offerKey}/${slot}`);
+
+// ── New Year party tickets ──
+export const getNewYearTicketConfig = () => API.get("/newyear-tickets/config");
+export const createNewYearOrder = (data) => API.post("/newyear-tickets/order", data);
+export const verifyNewYearPayment = (data) => API.post("/newyear-tickets/verify", data);
+export const markNewYearPaymentFailed = (data) => API.post("/newyear-tickets/failed", data);
+export const createNewYearEnquiry = (data) => API.post("/newyear-tickets/enquiry", data);
+export const getNewYearTicketByCode = (code) => API.get(`/newyear-tickets/ticket/${encodeURIComponent(code)}`);
+export const getNewYearTickets = () => API.get("/newyear-tickets");
+export const checkInNewYearTicket = (data) => API.post("/newyear-tickets/checkin", data);
+export const updateNewYearTicket = (id, data) => API.put(`/newyear-tickets/${id}`, data);
+export const deleteNewYearTicket = (id) => API.delete(`/newyear-tickets/${id}`);
+export const resendNewYearTicket = (id) => API.post(`/newyear-tickets/${id}/resend`);

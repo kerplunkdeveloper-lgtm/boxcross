@@ -42,6 +42,11 @@ const paymentSchema = new mongoose.Schema(
     paymentMethod: {
       type: String,
       default: "UPI"
+    },
+    // Which offer page the payment came from (e.g. "festival", "newyear")
+    source: {
+      type: String,
+      default: ""
     }
   },
   {

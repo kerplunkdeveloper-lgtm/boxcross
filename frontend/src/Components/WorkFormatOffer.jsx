@@ -95,7 +95,7 @@ const WorkFormatOffer = ({ onChoose }) => {
         </div>
 
         {/* Continuous Glide 3-Card Spotlight Track */}
-        <div className="relative w-full h-[390px] sm:h-[470px] lg:h-[530px] flex items-center justify-center overflow-hidden touch-pan-y select-none">
+        <div className="relative w-full h-[360px] sm:h-[470px] lg:h-[530px] flex items-center justify-center overflow-hidden touch-pan-y select-none">
           {SLOTS.map((slotOffset) => {
             const itemStep = step + slotOffset;
             const cardIdx = ((itemStep % total) + total) % total;
@@ -126,7 +126,7 @@ const WorkFormatOffer = ({ onChoose }) => {
                 style={{
                   pointerEvents: isVisible ? "auto" : "none",
                 }}
-                className={`group absolute text-left overflow-hidden rounded-2xl ${isCenter ? "cursor-default" : "cursor-pointer"} w-[74vw] sm:w-[46%] lg:w-[35%] h-[370px] sm:h-[440px] lg:h-[500px] ${
+                className={`group absolute text-left overflow-hidden rounded-2xl ${isCenter ? "cursor-default" : "cursor-pointer"} w-[72vw] sm:w-[46%] lg:w-[35%] h-[340px] sm:h-[440px] lg:h-[500px] ${
                   isCenter
                     ? "p-[2.5px] bg-[#ccf141]/25 shadow-[0_0_38px_rgba(204,241,65,0.3)]"
                     : "bg-[#111] border border-white/10 hover:border-white/25"
@@ -189,7 +189,7 @@ const WorkFormatOffer = ({ onChoose }) => {
                         if (onChoose) onChoose(card.id);
                         else navigate(card.path);
                       }}
-                      className="sm:ml-auto shrink-0 rounded-full bg-[#ccf141] px-4 py-2.5 text-center text-xs font-black sm:py-2 sm:text-xs font-black uppercase tracking-wide text-black hover:bg-white transition-colors cursor-pointer"
+                      className="sm:ml-auto shrink-0 rounded-full bg-[#ccf141] px-5 py-3 text-center text-xs font-black sm:py-2 sm:text-xs font-black uppercase tracking-wide text-black hover:bg-white transition-colors cursor-pointer"
                       style={{
                         fontFamily: '"BrutalTypeBold", Impact, sans-serif',
                       }}

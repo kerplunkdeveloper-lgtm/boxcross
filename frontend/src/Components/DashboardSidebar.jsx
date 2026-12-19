@@ -86,7 +86,8 @@ const DashboardSidebar = ({
   const [membershipOpen, setMembershipOpen] = useState(() => {
     return (
       location.pathname.includes("/memberships") ||
-      location.pathname.includes("/payments")
+      (location.pathname.includes("/payments") &&
+        !location.pathname.includes("/festival-sales"))
     );
   });
 
@@ -132,7 +133,7 @@ const DashboardSidebar = ({
     ) setEnquiriesOpen(true);
     if (
       p.includes("/memberships") ||
-      p.includes("/payments")
+      (p.includes("/payments") && !p.includes("/festival-sales"))
     ) setMembershipOpen(true);
     if (
       p.includes("/memfound") ||
@@ -365,6 +366,7 @@ const DashboardSidebar = ({
                     <NavLink
                       key={sub.path}
                       to={sub.path}
+                      end
                       onClick={closeSidebarOnMobile}
                       className={({ isActive }) =>
                         `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${getSubItemClass(
@@ -528,6 +530,11 @@ const DashboardSidebar = ({
                     path: "/dashboard/festival-sales/videos",
                     icon: Video,
                   },
+                  {
+                    name: "Bigdeal Payments",
+                    path: "/dashboard/festival-sales/payments",
+                    icon: CreditCard,
+                  },
                 ],
               })}
             </div>
@@ -552,14 +559,9 @@ const DashboardSidebar = ({
                     icon: Image,
                   },
                   {
-                    name: "New Year CORE Deal",
-                    path: "/dashboard/newyear-offer/core-deal",
-                    icon: Sparkles,
-                  },
-                  {
-                    name: "New Year Video Cards",
-                    path: "/dashboard/newyear-offer/videos",
-                    icon: Video,
+                    name: "NewYear Party Payments",
+                    path: "/dashboard/newyear-offer/party-payments",
+                    icon: CreditCard,
                   },
                 ],
               })}

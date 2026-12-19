@@ -1,0 +1,434 @@
+const crypto = require("crypto");
+const Razorpay = require("razorpay");
+const NewYearTicket = require("../models/NewYearTicket");
+const cfg = require("../config/newYearTickets");
+const { sendNewYearTicket } = require("../services/whatsapp");
+
+// Express 4 doesn't catch rejected promises — keep one bad request from crashing the server
+const safe = (fn) => (req, res) =>
+  Promise.resolve(fn(req, res)).catch((err) => {
+    console.error("NewYear ticket error:", err.message);
+    if (!res.headersSent) res.status(500).json({ success: false, message: "Server error" });
+  });
+
+const phoneOk = (p) => /^[6-9]\d{9}$/.test(String(p || "").trim());
+const emailOk = (e) => !e || /\S+@\S+\.\S+/.test(String(e).trim());
+
+const razorpayClient = () => {
+  const key_id = process.env.RAZORPAY_KEY_ID;
+  const key_secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!key_id || !key_secret) return null;
+  return { rzp: new Razorpay({ key_id, key_secret }), key_id, key_secret };
+};
+
+// Unambiguous characters only (no 0/O, 1/I) so codes can be typed by hand
+const makeTicketCode = () => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  const bytes = crypto.randomBytes(8);
+  for (let i = 0; i < 8; i++) out += chars[bytes[i] % chars.length];
+  return `BXC-${out}`;
+};
+
+// Work out people + amount from the ticket type (never trust the browser)
+const priceTicket = (ticketType, peopleInput) => {
+  const t = cfg.tickets[ticketType];
+  if (!t) return { error: "Invalid ticket type" };
+  if (ticketType === "group") {
+    const people = Math.floor(Number(peopleInput));
+    if (!Number.isFinite(people) || people < Math.max(cfg.tickets.group.min, 2)) {
+      return { error: `Group tickets need at least ${cfg.tickets.group.min || 2} people` };
+    }
+    if (people > cfg.MAX_GROUP_PEOPLE) {
+      return { error: `For more than ${cfg.MAX_GROUP_PEOPLE} people please contact us` };
+    }
+    return { people, amount: people * t.price, payable: t.payable };
+  }
+  return { people: t.people, amount: t.price, payable: true };
+};
+
+// Mark a ticket paid, issue its code, and send it on WhatsApp.
+// Used by BOTH the browser verify call and the Razorpay webhook, so whichever
+// arrives first wins and the other is a harmless no-op.
+async function finalizePaid(ticket, paymentId) {
+  // Atomic: only the first caller (browser verify OR webhook) can issue the code,
+  // so the code in the DB is always the one the customer receives.
+  let fresh = null;
+  for (let i = 0; i < 5 && !fresh; i++) {
+    const code = makeTicketCode();
+    try {
+      fresh = await NewYearTicket.findOneAndUpdate(
+        { _id: ticket._id, $or: [{ ticketCode: { $exists: false } }, { ticketCode: null }] },
+        { $set: { paymentStatus: "success", razorpayPaymentId: paymentId, paidAt: new Date(), ticketCode: code } },
+        { new: true }
+      );
+      if (!fresh) break; // someone else already finalized it
+    } catch (e) {
+      if (e.code !== 11000) throw e; // code collision → try another code
+    }
+  }
+  const current = fresh || (await NewYearTicket.findById(ticket._id));
+  // Also repair a ticket that was marked success but has no code yet
+  await deliverWhatsApp(current);
+  return NewYearTicket.findById(ticket._id);
+}
+
+// Sends the ticket on WhatsApp at most once at a time. force=true is for the admin "Resend".
+async function deliverWhatsApp(ticket, force = false) {
+  const claim = await NewYearTicket.findOneAndUpdate(
+    { _id: ticket._id, ticketCode: { $ne: null }, ...(force ? {} : { whatsappStatus: { $in: ["none", "failed"] } }) },
+    { $set: { whatsappStatus: "sending" } },
+    { new: true }
+  );
+  if (!claim) return { ok: true, skipped: true }; // already sent / being sent elsewhere
+  const r = await sendNewYearTicket(claim, cfg);
+  claim.whatsappStatus = r.ok ? "sent" : "failed";
+  claim.whatsappError = r.ok ? "" : r.error || "";
+  claim.whatsappMessageId = r.id || "";
+  if (r.ok) claim.whatsappSentAt = new Date();
+  await claim.save();
+  if (!r.ok) console.error(`WhatsApp ticket failed for ${claim.ticketCode}: ${r.error}`);
+  return r;
+}
+
+// @route GET /api/newyear-tickets/config   (public)
+exports.getConfig = (req, res) => {
+  res.json({
+    success: true,
+    data: {
+      eventName: cfg.eventName,
+      eventDate: cfg.eventDate,
+      maxGroupPeople: cfg.MAX_GROUP_PEOPLE,
+      tickets: cfg.tickets,
+    },
+  });
+};
+
+// @route POST /api/newyear-tickets/order   (public)
+// Creates the pending ticket + a Razorpay order for the server-calculated amount.
+exports.createOrder = async (req, res) => {
+  try {
+    const { name, phone, email, ticketType, people, consent } = req.body;
+    if (!name || String(name).trim().length < 2) {
+      return res.status(400).json({ success: false, message: "Please enter your full name" });
+    }
+    if (!phoneOk(phone)) {
+      return res.status(400).json({ success: false, message: "Enter a valid 10-digit mobile number" });
+    }
+    if (!emailOk(email)) {
+      return res.status(400).json({ success: false, message: "Enter a valid email address" });
+    }
+    if (!consent) {
+      return res.status(400).json({ success: false, message: "Please confirm you are 18+ and accept the terms" });
+    }
+    const priced = priceTicket(ticketType, people);
+    if (priced.error) return res.status(400).json({ success: false, message: priced.error });
+    if (!priced.payable) {
+      return res.status(400).json({
+        success: false,
+        message: "Group pricing isn't open for online payment yet. Please use Hold my spot or WhatsApp.",
+      });
+    }
+
+    const client = razorpayClient();
+    if (!client) {
+      console.error("Razorpay keys are not configured");
+      return res.status(503).json({ success: false, message: "Online payment is not available right now" });
+    }
+
+    const ticket = await NewYearTicket.create({
+      name: String(name).trim(),
+      phone: String(phone).trim(),
+      email: String(email || "").trim(),
+      ticketType,
+      people: priced.people,
+      amount: priced.amount,
+      paymentStatus: "pending",
+      consent: true,
+    });
+
+    let order;
+    try {
+      order = await client.rzp.orders.create({
+        amount: Math.round(priced.amount * 100),
+        currency: "INR",
+        receipt: `ny_${ticket._id}`,
+        notes: { ticketId: String(ticket._id), ticketType, people: String(priced.people) },
+      });
+    } catch (e) {
+      console.error("Razorpay order failed:", e?.error?.description || e.message);
+      await ticket.deleteOne();
+      return res.status(502).json({ success: false, message: "Could not start the payment. Please try again." });
+    }
+
+    ticket.razorpayOrderId = order.id;
+    await ticket.save();
+
+    res.status(201).json({
+      success: true,
+      ticketId: ticket._id,
+      keyId: client.key_id,
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      summary: { ticketType, people: priced.people, total: priced.amount },
+    });
+  } catch (err) {
+    console.error("NewYear createOrder:", err.message);
+    res.status(500).json({ success: false, message: "Server error. Please try again." });
+  }
+};
+
+// @route POST /api/newyear-tickets/verify   (public)
+// Verifies Razorpay's signature (always — no bypass) then issues the ticket code.
+exports.verifyPayment = async (req, res) => {
+  try {
+    const { ticketId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    if (!ticketId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({ success: false, message: "Missing payment details" });
+    }
+    const client = razorpayClient();
+    if (!client) return res.status(503).json({ success: false, message: "Payment is not available" });
+
+    const ticket = await NewYearTicket.findById(ticketId);
+    if (!ticket || ticket.razorpayOrderId !== razorpay_order_id) {
+      return res.status(404).json({ success: false, message: "Booking not found" });
+    }
+    if (ticket.paymentStatus === "success" && ticket.ticketCode) {
+      return res.json({ success: true, data: publicTicket(ticket) }); // idempotent (webhook may have won)
+    }
+
+    const expected = crypto
+      .createHmac("sha256", client.key_secret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest("hex");
+    const a = Buffer.from(expected);
+    const b = Buffer.from(String(razorpay_signature));
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      ticket.paymentStatus = "failed";
+      await ticket.save();
+      return res.status(400).json({ success: false, message: "Payment verification failed" });
+    }
+
+    const done = await finalizePaid(ticket, razorpay_payment_id);
+    res.json({ success: true, data: publicTicket(done) });
+  } catch (err) {
+    console.error("NewYear verify:", err.message);
+    res.status(500).json({ success: false, message: "Server error verifying payment" });
+  }
+};
+
+// @route POST /api/newyear-tickets/failed   (public) — checkout closed / failed
+exports.markFailed = async (req, res) => {
+  try {
+    const { ticketId } = req.body;
+    const t = ticketId && (await NewYearTicket.findById(ticketId));
+    if (t && t.paymentStatus === "pending") {
+      t.paymentStatus = "failed";
+      await t.save();
+    }
+    res.json({ success: true });
+  } catch {
+    res.json({ success: true });
+  }
+};
+
+// @route POST /api/newyear-tickets/enquiry   (public) — "Hold my spot"
+exports.createEnquiry = async (req, res) => {
+  try {
+    const { name, phone, people, consent } = req.body;
+    const n = Math.floor(Number(people));
+    if (!name || String(name).trim().length < 2) {
+      return res.status(400).json({ success: false, message: "Please enter your name" });
+    }
+    if (!phoneOk(phone)) {
+      return res.status(400).json({ success: false, message: "Enter a valid 10-digit mobile number" });
+    }
+    if (!Number.isFinite(n) || n < 1 || n > cfg.MAX_GROUP_PEOPLE) {
+      return res.status(400).json({ success: false, message: "Enter how many people (1-" + cfg.MAX_GROUP_PEOPLE + ")" });
+    }
+    if (!consent) {
+      return res.status(400).json({ success: false, message: "Please confirm you are 18+ and agree to be contacted" });
+    }
+    await NewYearTicket.create({
+      name: String(name).trim(),
+      phone: String(phone).trim(),
+      ticketType: n === 1 ? "solo" : n === 2 ? "couple" : "group",
+      people: n,
+      amount: 0,
+      paymentStatus: "enquiry",
+      consent: true,
+    });
+    res.status(201).json({ success: true, message: "Your spot request is in. We'll contact you shortly." });
+  } catch (err) {
+    console.error("NewYear enquiry:", err.message);
+    res.status(500).json({ success: false, message: "Server error. Please try again." });
+  }
+};
+
+// Minimal public view of a paid ticket (used for the QR / ticket page)
+function publicTicket(t) {
+  return {
+    ticketCode: t.ticketCode,
+    name: t.name,
+    ticketType: t.ticketType,
+    people: t.people,
+    amount: t.amount,
+    paymentStatus: t.paymentStatus,
+    checkedInCount: t.checkedInCount,
+  };
+}
+
+// @route GET /api/newyear-tickets/ticket/:code   (public)
+exports.getTicketByCode = safe(async (req, res) => {
+  const code = String(req.params.code || "").toUpperCase();
+  const t = await NewYearTicket.findOne({ ticketCode: code, paymentStatus: "success" });
+  if (!t) return res.status(404).json({ success: false, message: "Ticket not found" });
+  res.json({ success: true, data: { ...publicTicket(t), eventName: cfg.eventName, eventDate: cfg.eventDate } });
+});
+
+// @route POST /api/newyear-tickets/webhook   (Razorpay → server)
+// Safety net: confirms payments even if the customer closed the browser before
+// the verify call. Configure in Razorpay Dashboard → Webhooks with events
+// payment.captured, order.paid, payment.failed and secret = RAZORPAY_WEBHOOK_SECRET.
+exports.razorpayWebhook = async (req, res) => {
+  try {
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!secret) {
+      console.error("RAZORPAY_WEBHOOK_SECRET is not set — rejecting webhook");
+      return res.status(503).json({ success: false });
+    }
+    const sig = req.get("x-razorpay-signature") || "";
+    const raw = req.rawBody;
+    if (!raw || !sig) return res.status(400).json({ success: false });
+    const expected = crypto.createHmac("sha256", secret).update(raw).digest("hex");
+    const a = Buffer.from(expected);
+    const b = Buffer.from(sig);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(400).json({ success: false, message: "Invalid signature" });
+    }
+
+    const event = req.body?.event;
+    const payment = req.body?.payload?.payment?.entity;
+    const orderId = payment?.order_id || req.body?.payload?.order?.entity?.id;
+    if (!orderId) return res.json({ success: true }); // not an event we use
+
+    const ticket = await NewYearTicket.findOne({ razorpayOrderId: orderId });
+    if (!ticket) return res.json({ success: true }); // someone else's order on this account
+
+    if (event === "payment.captured" || event === "order.paid") {
+      // never trust an amount mismatch
+      if (payment?.amount != null && Number(payment.amount) !== Math.round(ticket.amount * 100)) {
+        console.error(`Webhook amount mismatch for ${orderId}`);
+        return res.json({ success: true });
+      }
+      await finalizePaid(ticket, payment?.id || ticket.razorpayPaymentId || "");
+    } else if (event === "payment.failed" && ticket.paymentStatus === "pending") {
+      ticket.paymentStatus = "failed";
+      await ticket.save();
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error("NewYear webhook:", err.message);
+    // 500 makes Razorpay retry later
+    res.status(500).json({ success: false });
+  }
+};
+
+/* ───────────── Admin ───────────── */
+
+// @route GET /api/newyear-tickets   (admin)
+exports.listTickets = safe(async (req, res) => {
+  const data = await NewYearTicket.find({}).sort({ createdAt: -1 });
+  res.json({ success: true, count: data.length, data });
+});
+
+// @route POST /api/newyear-tickets/checkin   (admin)
+// body: { code, count? } — scan a QR / type a code. Admits `count` people (default 1).
+exports.checkIn = async (req, res) => {
+  try {
+    const code = String(req.body.code || "").trim().toUpperCase();
+    const count = Math.max(1, Math.floor(Number(req.body.count) || 1));
+    if (!code) return res.status(400).json({ success: false, message: "Ticket code is required" });
+
+    const t = await NewYearTicket.findOne({ ticketCode: code });
+    if (!t) return res.status(404).json({ success: false, status: "invalid", message: "Invalid ticket" });
+    if (t.paymentStatus !== "success") {
+      return res.status(400).json({ success: false, status: "unpaid", message: "Payment not completed for this ticket" });
+    }
+    const remaining = t.people - t.checkedInCount;
+    if (remaining <= 0) {
+      return res.status(409).json({
+        success: false,
+        status: "already",
+        message: "Everyone on this ticket has already checked in",
+        data: t,
+      });
+    }
+    const admit = Math.min(count, remaining);
+    // atomic so two scanners can't over-admit
+    const updated = await NewYearTicket.findOneAndUpdate(
+      { _id: t._id, checkedInCount: t.checkedInCount },
+      {
+        $inc: { checkedInCount: admit },
+        $push: { checkIns: { $each: Array(admit).fill({ at: new Date(), by: req.user?.name || req.user?.email || "admin" }) } },
+      },
+      { new: true }
+    );
+    if (!updated) {
+      return res.status(409).json({ success: false, status: "retry", message: "Scanned at the same time elsewhere. Please scan again." });
+    }
+    res.json({
+      success: true,
+      status: "ok",
+      message: `Checked in ${admit} · ${updated.checkedInCount}/${updated.people}`,
+      data: updated,
+    });
+  } catch (err) {
+    console.error("NewYear checkIn:", err.message);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+// @route PUT /api/newyear-tickets/:id   (admin) — notes / manual status fix
+exports.updateTicket = safe(async (req, res) => {
+  const allowed = {};
+  if (typeof req.body.notes === "string") allowed.notes = req.body.notes;
+  if (["enquiry", "pending", "success", "failed"].includes(req.body.paymentStatus)) {
+    allowed.paymentStatus = req.body.paymentStatus;
+  }
+  const t = await NewYearTicket.findById(req.params.id);
+  if (!t) return res.status(404).json({ success: false, message: "Not found" });
+  Object.assign(t, allowed);
+  if (t.paymentStatus === "success" && !t.ticketCode) {
+    for (let i = 0; i < 5 && !t.ticketCode; i++) {
+      const code = makeTicketCode();
+      if (!(await NewYearTicket.exists({ ticketCode: code }))) t.ticketCode = code;
+    }
+  }
+  await t.save();
+  res.json({ success: true, data: t });
+});
+
+// @route DELETE /api/newyear-tickets/:id   (admin)
+exports.deleteTicket = safe(async (req, res) => {
+  const t = await NewYearTicket.findById(req.params.id);
+  if (!t) return res.status(404).json({ success: false, message: "Not found" });
+  await t.deleteOne();
+  res.json({ success: true });
+});
+
+// @route POST /api/newyear-tickets/:id/resend   (admin) — send the ticket on WhatsApp again
+exports.resendTicket = safe(async (req, res) => {
+  const t = await NewYearTicket.findById(req.params.id);
+  if (!t || t.paymentStatus !== "success" || !t.ticketCode) {
+    return res.status(400).json({ success: false, message: "Only paid tickets can be sent" });
+  }
+  const r = await deliverWhatsApp(t, true);
+  const fresh = await NewYearTicket.findById(t._id);
+  res.status(r.ok ? 200 : 502).json({
+    success: r.ok,
+    message: r.ok ? "Ticket sent on WhatsApp" : `WhatsApp failed: ${r.error}`,
+    data: fresh,
+  });
+});

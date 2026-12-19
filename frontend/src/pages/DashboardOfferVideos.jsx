@@ -5,7 +5,6 @@ import { getOfferVideosAdmin, saveOfferVideo, deleteOfferVideo } from "../api/ap
 
 const OFFERS = {
   festival: { title: "Festival Sale", livePath: "/biggest-festival-sales" },
-  newyear: { title: "New Year Offer", livePath: "/newyear-offer" },
 };
 const SLOTS = [1, 2, 3, 4, 5];
 const MAX_MB = 100;

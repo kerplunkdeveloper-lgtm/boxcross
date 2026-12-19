@@ -37,6 +37,7 @@ const festivalBannerRoutes = require("./routes/festivalBannerRoutes");
 const newYearBannerRoutes = require("./routes/newYearBannerRoutes");
 const coreDealRoutes = require("./routes/coreDealRoutes");
 const offerVideoCardRoutes = require("./routes/offerVideoCardRoutes");
+const newYearTicketRoutes = require("./routes/newYearTicketRoutes");
 
 
 // Connect to MongoDB
@@ -83,7 +84,14 @@ app.use(
 );
 
 app.use(cookieParser());
-app.use(express.json());
+app.use(
+  express.json({
+    // Razorpay webhook signatures are computed over the exact raw bytes
+    verify: (req, res, buf) => {
+      if (req.originalUrl.startsWith("/api/newyear-tickets/webhook")) req.rawBody = buf;
+    },
+  })
+);
 
 // Routes
 app.use("/api/auth", authRoutes);
@@ -121,6 +129,7 @@ app.use("/api/festival-banners", festivalBannerRoutes);
 app.use("/api/newyear-banners", newYearBannerRoutes);
 app.use("/api/core-deals", coreDealRoutes);
 app.use("/api/offer-videos", offerVideoCardRoutes);
+app.use("/api/newyear-tickets", newYearTicketRoutes);
 
 // Health check
 app.get("/", (req, res) => {

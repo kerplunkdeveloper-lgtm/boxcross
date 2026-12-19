@@ -137,6 +137,8 @@ const DashboardHeader = ({ setSidebarOpen, sidebarOpen, user }) => {
     activeTitle = "Enquiry Members";
   } else if (location.pathname.includes("/memberships")) {
     activeTitle = "Membership Edit";
+  } else if (location.pathname.includes("/festival-sales/payments")) {
+    activeTitle = "Bigdeal Payments";
   } else if (location.pathname.includes("/event-payments")) {
     activeTitle = "Event Payments";         // Must be before /payments
   } else if (location.pathname.includes("/event-participants")) {
@@ -227,13 +229,18 @@ const DashboardHeader = ({ setSidebarOpen, sidebarOpen, user }) => {
         Array.isArray(paymentsRes.value.data.data)
       ) {
         paymentsRes.value.data.data.forEach((item) => {
+          const isFestival = item.source === "festival";
           aggregated.push({
             id: `payment-${item._id}`,
-            title: "Membership Payment",
-            message: `Payment of ₹${item.price || item.amount || item.planPrice || 0} received (Status: ${item.paymentStatus || item.status || "success"})`,
+            title: isFestival ? "Biggest Festival Sales" : "Membership Payment",
+            message: isFestival
+              ? `${item.name} · ${item.planName} · ₹${item.price || 0} (Status: ${item.paymentStatus || "pending"})`
+              : `Payment of ₹${item.price || item.amount || item.planPrice || 0} received (Status: ${item.paymentStatus || item.status || "success"})`,
             time: new Date(item.createdAt || Date.now()),
-            type: "payment",
-            link: "/dashboard/payments",
+            type: isFestival ? "festival" : "payment",
+            link: isFestival
+              ? "/dashboard/festival-sales/payments"
+              : "/dashboard/payments",
           });
         });
       }
@@ -515,6 +522,8 @@ const DashboardHeader = ({ setSidebarOpen, sidebarOpen, user }) => {
         return (
           <Calendar size={14} className="text-[var(--db-accent-highlight)]" />
         );
+      case "festival":
+        return <Sparkles size={14} className="text-orange-400" />;
       case "hiring":
         return <Briefcase size={14} className="text-[#ccf141]" />;
       default:
@@ -683,6 +692,18 @@ const DashboardHeader = ({ setSidebarOpen, sidebarOpen, user }) => {
                               : "rgba(16,185,129,0.2)",
                           text: theme === "dark" ? "#34d399" : "#059669",
                           label: "Payment",
+                        },
+                        festival: {
+                          bg:
+                            theme === "dark"
+                              ? "rgba(249,115,22,0.14)"
+                              : "rgba(249,115,22,0.1)",
+                          border:
+                            theme === "dark"
+                              ? "rgba(249,115,22,0.3)"
+                              : "rgba(249,115,22,0.25)",
+                          text: theme === "dark" ? "#fb923c" : "#c2410c",
+                          label: "Festival Sale",
                         },
                         event: {
                           bg:

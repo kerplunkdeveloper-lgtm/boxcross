@@ -1,12 +1,16 @@
-import React, { useState } from "react";
+import React from "react";
 import { Helmet } from "react-helmet-async";
+import FestivalNavbar from "../Components/FestivalNavbar";
 import NewYearOfferBanner from "../Components/NewYearOfferBanner";
-import WorkFormatOffer from "../Components/WorkFormatOffer";
-import OfferVideoCards from "../Components/OfferVideoCards";
-import CoreDeal from "../Components/CoreDeal";
-import GoodTraining from "../Components/GoodTraining";
-import BeforeYouJoin from "../Components/BeforeYouJoin";
-import Footer from "../Components/Footer";
+import TicketRatesCard from "../Components/TicketRatesCard";
+import BringYourPeople from "../Components/BringYourPeople";
+import HowNightRuns from "../Components/HowNightRuns";
+import RaveMenu from "../Components/RaveMenu";
+import FireworksIntro from "../Components/FireworksIntro";
+import PickYourTicket from "../Components/PickYourTicket";
+import GoodToKnow from "../Components/GoodToKnow";
+import closingBanner from "../assets/newyear/closing-banner.png";
+import closingBannerMobile from "../assets/newyear/closing-banner-mobile.png";
 
 const BASE_URL = "https://membership.boxandcross.com";
 const SEO_TITLE = "New Year Offer & Exclusive Plans | Box & Cross";
@@ -16,16 +20,8 @@ const SEO_DESC =
 const OG_IMAGE = `${BASE_URL}/og-membership.png`;
 
 const NewYearOffer = () => {
-  const [programme, setProgramme] = useState("");
-  const [scrollSignal, setScrollSignal] = useState(0);
-
-  const handleChoose = (id) => {
-    setProgramme(id);
-    setScrollSignal((n) => n + 1);
-  };
-
   return (
-    <div className="w-full bg-black text-white min-h-screen">
+    <div className="w-full overflow-x-hidden bg-black text-white min-h-screen scroll-smooth">
       <Helmet>
         <title>{SEO_TITLE}</title>
         <meta name="description" content={SEO_DESC} />
@@ -51,31 +47,46 @@ const NewYearOffer = () => {
         <meta name="twitter:image" content={OG_IMAGE} />
       </Helmet>
 
+      {/* Rocket + cracker effect on page open */}
+      <FireworksIntro />
+
+      {/* Same transparent navbar as the festival sales page */}
+      <FestivalNavbar />
+
       {/* Dynamic New Year Offer Banner Section */}
       <NewYearOfferBanner />
 
-      {/* Workout Formats Slider Section */}
-      <WorkFormatOffer onChoose={handleChoose} />
+      {/* Ticket rates */}
+      <TicketRatesCard />
 
-      {/* Video cards (managed from dashboard) */}
-      <OfferVideoCards offerKey="newyear" />
+      {/* Who can come */}
+      <BringYourPeople />
 
-      {/* CORE Deal Section */}
-      <CoreDeal
-        offerKey="newyear"
-        selected={programme}
-        onSelect={setProgramme}
-        scrollSignal={scrollSignal}
-      />
+      {/* Event schedule */}
+      <HowNightRuns />
 
-      {/* Good Training. Better Together. Section */}
-      <GoodTraining />
+      {/* Food & drinks menu */}
+      <RaveMenu />
 
-      {/* Before You Join FAQ Section */}
-      <BeforeYouJoin />
+      {/* Tickets + Razorpay payment */}
+      <PickYourTicket />
 
-      {/* Footer */}
-      <Footer />
+      {/* FAQ */}
+      <GoodToKnow />
+
+      {/* Closing banner */}
+      <section className="w-full bg-black border-t border-white/10">
+        <picture>
+          <source media="(max-width: 767px)" srcSet={closingBannerMobile} />
+          <img
+            src={closingBanner}
+            alt="Fitness Rave 2027 — Last night of 2026. First beat of 2027. 31 Dec 2026, Box & Cross Performance Arena, Lawspet, Pondicherry."
+            loading="lazy"
+            className="block w-full h-auto"
+          />
+        </picture>
+      </section>
+
     </div>
   );
 };

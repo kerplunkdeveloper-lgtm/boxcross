@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import { Helmet } from "react-helmet-async";
 import FestivalNavbar from "../Components/FestivalNavbar";
 import FestivalSalesBanner from "../Components/FestivalSalesBanner";
@@ -7,7 +8,6 @@ import OfferVideoCards from "../Components/OfferVideoCards";
 import CoreDeal from "../Components/CoreDeal";
 import GoodTraining from "../Components/GoodTraining";
 import BeforeYouJoin from "../Components/BeforeYouJoin";
-import Footer from "../Components/Footer";
 
 const BASE_URL = "https://membership.boxandcross.com";
 const SEO_TITLE =
@@ -21,11 +21,35 @@ const OG_ALT =
 const FestivalSales = () => {
   const [programme, setProgramme] = useState("");
   const [scrollSignal, setScrollSignal] = useState(0);
+  const [joinSignal, setJoinSignal] = useState(0);
 
   const handleChoose = (id) => {
     setProgramme(id);
     setScrollSignal((n) => n + 1);
   };
+
+  const payBar = (
+    <div
+      className="border-t-2 border-[#d4ff00] bg-gradient-to-b from-[#12121c] to-[#07070f] shadow-[0_-10px_30px_rgba(0,0,0,0.6)]"
+      style={{ fontFamily: '"BrutalTypeBold", Impact, sans-serif' }}
+    >
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-4">
+        <div className="min-w-0 uppercase leading-tight">
+          <p className="text-[11px] sm:text-sm tracking-[0.15em] text-white/70 truncate">
+            Biggest Fitness Sale
+          </p>
+          <p className="text-2xl sm:text-3xl tracking-wide text-[#d4ff00]">₹14,999</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setJoinSignal((n) => n + 1)}
+          className="shrink-0 rounded-xl bg-[#d4ff00] px-8 py-3.5 text-base sm:px-12 sm:text-lg font-bold uppercase tracking-wide text-black shadow-[0_0_24px_rgba(212,255,0,0.35)] active:scale-95 transition hover:brightness-110"
+        >
+          Pay Now
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="w-full bg-black text-white min-h-screen">
@@ -67,8 +91,9 @@ const FestivalSales = () => {
       {/* Video cards (managed from dashboard) */}
       <OfferVideoCards offerKey="festival" />
 
-      {/* CORE Deal Section */}
+      {/* CORE Deal Section (offer details) */}
       <CoreDeal
+        part="deal"
         offerKey="festival"
         selected={programme}
         onSelect={setProgramme}
@@ -81,8 +106,26 @@ const FestivalSales = () => {
       {/* Before You Join FAQ Section */}
       <BeforeYouJoin />
 
-      {/* Footer */}
-      <Footer />
+      {/* Join & pay form (last section) */}
+      <CoreDeal
+        part="join"
+        offerKey="festival"
+        selected={programme}
+        onSelect={setProgramme}
+        joinSignal={joinSignal}
+      />
+
+      {/* Fixed bottom payment bar */}
+      {createPortal(
+        <div
+          className="fixed bottom-0 inset-x-0 z-[9995]"
+        >
+          {payBar}
+        </div>,
+        document.body
+      )}
+      {/* spacer so the fixed bar doesn't cover content */}
+      <div className="h-[calc(5rem+env(safe-area-inset-bottom))]" />
     </div>
   );
 };
