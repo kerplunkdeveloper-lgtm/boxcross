@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "react-hot-toast";
 import {
   MessageCircle,
@@ -14,6 +14,8 @@ import {
   ArrowLeft,
   Pencil,
   Lock,
+  Clock,
+  X,
 } from "lucide-react";
 import {
   createNewYearOrder,
@@ -27,6 +29,12 @@ import useNewYearConfig, { refreshNewYearConfig } from "../hooks/useNewYearConfi
 const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 const WHATSAPP = "918925556800";
+const HOLD_MS = 20 * 60 * 1000; // checkout window: 20 minutes from reaching the payment step
+const hms = (ms) => {
+  const t = Math.ceil(ms / 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(t % 60)}`;
+};
 
 // Shown until the live config loads (the server stays the source of truth for prices)
 const FALLBACK = {
@@ -166,6 +174,9 @@ const PickYourTicket = () => {
   const [touched, setTouched] = useState({});
   const [step, setStep] = useState(1); // 1 details → 2 review & pay
   const [dir, setDir] = useState(1);
+  const [deadline, setDeadline] = useState(null); // when the 20-minute payment window ends
+  const [now, setNow] = useState(() => Date.now());
+  const [timedOut, setTimedOut] = useState(false); // payment window ran out → back on the form with a notice
   const [flash, setFlash] = useState(false); // brief highlight when arriving from a pass card
   const [paying, setPaying] = useState(false);
   const [holding, setHolding] = useState(false);
@@ -221,19 +232,49 @@ const PickYourTicket = () => {
     return true;
   };
 
+  // 20-minute payment window: starts the first time the customer reaches "Review & pay"
+  useEffect(() => {
+    if (!deadline || ticket) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [deadline, ticket]);
+  const remaining = deadline ? Math.max(0, deadline - now) : HOLD_MS;
+  const reduceMotion = useReducedMotion();
+  const blinkOn = reduceMotion || Math.ceil(remaining / 1000) % 2 === 0;
+  const expired = !!deadline && remaining === 0 && !paying;
+  const restartCheckout = () => {
+    setDeadline(null);
+    goStep(1);
+  };
+
   const goStep = (n) => {
+    if (n === 2 && !deadline) {
+      setNow(Date.now());
+      setDeadline(Date.now() + HOLD_MS);
+    }
     setDir(n > step ? 1 : -1);
     setStep(n);
     requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
+  // Window over: send the customer back to the form (details are kept) with a clear notice
+  useEffect(() => {
+    if (!expired || ticket) return;
+    setTimedOut(true);
+    setDeadline(null);
+    goStep(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expired]);
+
   const next = (e) => {
     e?.preventDefault();
+    setTimedOut(false);
     if (!validateAll(["name", "phone", "email", "consent"])) return;
     goStep(2);
   };
 
   const pay = async () => {
+    if (expired) return;
     if (!validateAll(["name", "phone", "email", "consent"])) return goStep(1);
     setPaying(true);
     const toastId = toast.loading("Preparing secure payment…");
@@ -286,6 +327,7 @@ const PickYourTicket = () => {
             toast.success("You're in! Ticket booked.", { id: v });
             setDir(1);
             setTicket(res.data.data);
+            setDeadline(null);
             requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
           } catch (e) {
             toast.error(
@@ -467,6 +509,27 @@ const PickYourTicket = () => {
                   exit="exit"
                   transition={{ duration: 0.25 }}
                 >
+                  {timedOut && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      role="alert"
+                      className="mb-3 flex items-start gap-3 rounded-xl border border-amber-400/60 bg-amber-400/10 px-4 py-3 shadow-[0_0_22px_rgba(251,191,36,0.18)]"
+                    >
+                      <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" strokeWidth={2.25} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-black uppercase tracking-wide text-amber-300" style={headingFont}>Time out</p>
+                        <p className="mt-0.5 text-[13px] leading-snug text-white/75">
+                          Your 20 minute payment window ended. Your details are saved, just continue to start again.
+                        </p>
+                      </div>
+                      <button type="button" onClick={() => setTimedOut(false)} aria-label="Dismiss"
+                        className="shrink-0 cursor-pointer rounded-full p-1 text-white/50 transition hover:text-white">
+                        <X className="h-4 w-4" />
+                      </button>
+                    </motion.div>
+                  )}
+
                   {/* what they are booking */}
                   <div className={`flex items-center justify-between gap-3 rounded-xl border bg-[#ccf141]/8 px-4 py-3 transition-all duration-500 ${
                     flash ? "border-[#ccf141] shadow-[0_0_28px_rgba(204,241,65,0.45)]" : "border-[#ccf141]/30"
@@ -552,6 +615,13 @@ const PickYourTicket = () => {
                       <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
                     </button>
 
+                  <p className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-white/55">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#ccf141]" />
+                    <span className="font-semibold text-white/75">Secure payment</span>
+                    <span aria-hidden="true">·</span>
+                    <span>UPI, cards, netbanking via Razorpay</span>
+                  </p>
+
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-white/55">
                     {(
                       <button type="button" onClick={hold} disabled={holding}
@@ -567,7 +637,48 @@ const PickYourTicket = () => {
                 </motion.form>
               ) : (
                 <motion.div key="pay" variants={slide} custom={dir} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.25 }}>
-                  <h3 className="text-[1.4rem] font-black uppercase leading-tight sm:text-2xl" style={headingFont}>Review your booking</h3>
+                  {/* payment window: one slim neon bar, text on the left, running clock on the right */}
+                  <motion.div
+                    role="timer"
+                    aria-live="off"
+                    animate={reduceMotion || expired ? undefined : { boxShadow: ["0 0 8px rgba(204,241,65,0.12)", "0 0 26px rgba(204,241,65,0.45)", "0 0 8px rgba(204,241,65,0.12)"] }}
+                    transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+                    className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors duration-500 ${
+                      expired ? "border-red-500/60 bg-red-500/10" : "border-[#ccf141]/50 bg-[#ccf141]/10"
+                    }`}
+                  >
+                    <span className="text-sm font-semibold text-white/90 sm:text-[15px]">
+                      {expired ? "Time's up, start again" : "Complete your booking in"}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="relative flex h-6 w-6 items-center justify-center">
+                        {!expired && (
+                          <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-[#ccf141]/30 motion-reduce:animate-none" />
+                        )}
+                        <Clock className={`relative h-6 w-6 ${expired ? "text-red-400" : "text-[#ccf141]"}`} strokeWidth={2.25} />
+                      </span>
+                      <span
+                        className={`text-xl font-black tabular-nums leading-none sm:text-2xl ${
+                          expired
+                            ? "text-red-400"
+                            : "text-[#ccf141] drop-shadow-[0_0_10px_rgba(204,241,65,0.7)]"
+                        } ${!expired && remaining < 5 * 60 * 1000 ? "animate-pulse motion-reduce:animate-none" : ""}`}
+                        style={headingFont}
+                      >
+                        {hms(remaining).split(":").map((part, i) => (
+                          <React.Fragment key={i}>
+                            {i > 0 && (
+                              // the colons blink once a second, like a digital clock
+                              <span className={`transition-opacity duration-150 ${blinkOn ? "opacity-100" : "opacity-15"}`}>:</span>
+                            )}
+                            {part}
+                          </React.Fragment>
+                        ))}
+                      </span>
+                    </span>
+                  </motion.div>
+
+                  <h3 className="mt-5 text-[1.4rem] font-black uppercase leading-tight sm:text-2xl" style={headingFont}>Review your booking</h3>
 
                   <div className="mt-4 rounded-xl border border-white/10 bg-white/3 p-4">
                     <div className="flex items-start justify-between gap-3">
@@ -594,11 +705,19 @@ const PickYourTicket = () => {
                     </div>
                   </dl>
 
+                  {expired ? (
+                    <button type="button" onClick={restartCheckout}
+                      className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#ccf141] py-4 text-base font-black uppercase tracking-wide text-[#ccf141] transition hover:bg-[#ccf141] hover:text-black active:scale-[0.99]"
+                      style={headingFont}>
+                      Start again
+                    </button>
+                  ) : (
                   <button type="button" onClick={pay} disabled={paying}
                     className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#ccf141] py-4 text-base font-black uppercase tracking-wide text-black shadow-[0_10px_30px_-10px_rgba(204,241,65,0.5)] transition hover:bg-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                     style={headingFont}>
                     {paying ? <><Loader2 className="h-5 w-5 animate-spin" /> Processing…</> : <><Lock className="h-4 w-4" /> Pay {inr(total)} securely</>}
                   </button>
+                  )}
 
                   <button type="button" onClick={() => goStep(1)} disabled={paying}
                     className="mx-auto mt-3 flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-white/60 transition hover:text-white disabled:opacity-40">

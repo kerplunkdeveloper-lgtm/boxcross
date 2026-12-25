@@ -7,18 +7,17 @@ import NewYearOfferBanner from "../Components/NewYearOfferBanner";
 import ChooseYourPass from "../Components/ChooseYourPass";
 import DJShowcase from "../Components/DJShowcase";
 import BringYourPeople from "../Components/BringYourPeople";
-import HowNightRuns from "../Components/HowNightRuns";
+import EventLineup from "../Components/EventLineup";
 import FireworksIntro from "../Components/FireworksIntro";
 import PickYourTicket from "../Components/PickYourTicket";
 import GoodToKnow from "../Components/GoodToKnow";
 import FollowUs from "../Components/FollowUs";
 
 const BASE_URL = "https://membership.boxandcross.com";
-const SEO_TITLE = "New Year Offer & Exclusive Plans | Box & Cross";
+const SEO_TITLE = "New Year Fitness Rave 2027 | 31 Dec 2026 | Box & Cross";
 const SEO_DESC =
-  "Explore exclusive New Year Offer membership plans and special training deals at Box & Cross Performance Arena.";
-// TODO: replace with a New Year poster (og-newyear.jpg) once available
-const OG_IMAGE = `${BASE_URL}/og-membership.png`;
+  "A guilt-free New Year's Eve party. No alcohol. All the energy. Fitness Rave 2027 on 31 December 2026 at Box & Cross Performance Arena, Lawspet, Pondicherry. 18+. Book your tickets.";
+const OG_IMAGE = `${BASE_URL}/og-newyear.jpg`;
 
 const NewYearOffer = () => {
   // hide the bar while the ticket section itself is on screen
@@ -49,10 +48,10 @@ const NewYearOffer = () => {
         <meta property="og:description" content={SEO_DESC} />
         <meta property="og:image" content={OG_IMAGE} />
         <meta property="og:image:secure_url" content={OG_IMAGE} />
-        <meta property="og:image:type" content="image/png" />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="675" />
-        <meta property="og:image:alt" content={SEO_TITLE} />
+        <meta property="og:image:type" content="image/jpeg" />
+        <meta property="og:image:width" content="1130" />
+        <meta property="og:image:height" content="1570" />
+        <meta property="og:image:alt" content="New Year Fitness Rave 2027 at Box & Cross Performance Arena, 31 December 2026. No alcohol. All the energy." />
 
         {/* Twitter Card */}
         <meta name="twitter:card" content="summary_large_image" />
@@ -79,8 +78,8 @@ const NewYearOffer = () => {
       {/* Who can come */}
       <BringYourPeople />
 
-      {/* Event schedule */}
-      <HowNightRuns />
+      {/* Event lineup */}
+      <EventLineup />
 
       {/* Food & drinks menu — hidden for now. To show it again: import RaveMenu from "../Components/RaveMenu" and render <RaveMenu /> here */}
 

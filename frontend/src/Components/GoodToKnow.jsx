@@ -18,7 +18,7 @@ const FAQS = [
   { q: "Can I come alone?", a: "Absolutely. Tribe Wars puts you in a team the moment you walk in." },
   {
     q: "What does the ticket include?",
-    a: "Water and a welcome drink from 7 PM, plus the Rave Menu (starters, mains, desserts and the BXC Fuel Bar) once the counters open at 9:00 PM. The whole show is led by the MC.",
+    a: "A complimentary welcome drink for every guest, plus the fitness challenges, community games, the dance fitness and boxing showcase, and the DJ set. Gates open at 8 PM.",
   },
   { q: "Are the boxing bouts safe?", a: null },
   { q: "When is the early-bird deadline?", a: null },

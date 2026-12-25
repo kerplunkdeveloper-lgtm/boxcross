@@ -250,10 +250,13 @@ async function runPrerender() {
     },
     {
       path: 'newyear-offer',
-      title: 'New Year Offer & Exclusive Plans | Box & Cross',
-      description: 'Explore exclusive New Year Offer membership plans and special training deals at Box & Cross Performance Arena.',
-      image: 'https://membership.boxandcross.com/og-membership.png',
-      imageAlt: 'Box & Cross New Year Offer',
+      title: 'New Year Fitness Rave 2027 | 31 Dec 2026 | Box & Cross',
+      description: "A guilt-free New Year's Eve party. No alcohol. All the energy. Fitness Rave 2027 on 31 December 2026 at Box & Cross Performance Arena, Lawspet, Pondicherry. 18+. Book your tickets.",
+      image: 'https://membership.boxandcross.com/og-newyear.jpg',
+      imageType: 'image/jpeg',
+      imageWidth: '1130',
+      imageHeight: '1570',
+      imageAlt: 'New Year Fitness Rave 2027 at Box & Cross Performance Arena, 31 December 2026. No alcohol. All the energy.',
       url: 'https://membership.boxandcross.com/newyear-offer'
     },
     {
