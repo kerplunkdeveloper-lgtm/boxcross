@@ -21,7 +21,7 @@ const GROUPS = [
     icon: Users,
   },
   {
-    title: "Solo",
+    title: "Stag",
     text: "Come alone. Tribe Wars puts you in a team the moment you walk in.",
     image: soloImg,
     icon: User,

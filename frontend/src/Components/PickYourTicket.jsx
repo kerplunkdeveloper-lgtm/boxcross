@@ -1,15 +1,28 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
-import { Minus, Plus, MessageCircle, ShieldCheck, Download, CheckCircle2, Loader2 } from "lucide-react";
 import {
-  getNewYearTicketConfig,
+  MessageCircle,
+  ShieldCheck,
+  Download,
+  CheckCircle2,
+  Loader2,
+  User,
+  Phone,
+  Mail,
+  ArrowRight,
+  ArrowLeft,
+  Pencil,
+  Lock,
+} from "lucide-react";
+import {
   createNewYearOrder,
   verifyNewYearPayment,
   markNewYearPaymentFailed,
   createNewYearEnquiry,
 } from "../api/api";
 import TicketQR from "./TicketQR";
+import useNewYearConfig, { refreshNewYearConfig } from "../hooks/useNewYearConfig";
 
 const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -21,9 +34,9 @@ const FALLBACK = {
   eventDate: "31 Dec 2026",
   maxGroupPeople: 50,
   tickets: {
-    solo: { label: "Solo", people: 1, price: 2499, regularPrice: 3499 },
-    couple: { label: "Couple", people: 2, price: 4999 },
-    group: { label: "Group", min: 0, price: 0, perPerson: true, payable: false },
+    solo: { label: "Stag", people: 1, price: 999 },
+    couple: { label: "Couple", people: 2, price: 1599 },
+    group: { label: "Group", people: 5, price: 3599, payable: true },
   },
 };
 
@@ -37,49 +50,191 @@ const loadRazorpay = () =>
     document.body.appendChild(s);
   });
 
-const inputCls =
-  "w-full rounded-lg border border-white/15 bg-black px-4 py-3 text-base text-white placeholder:text-white/35 focus:border-[#ccf141] focus:outline-none focus:ring-2 focus:ring-[#ccf141]/20";
+// One form field: icon, optional prefix, inline error and a green tick once it is valid.
+// Defined outside PickYourTicket so typing never remounts the input.
+const Field = ({ id, label, optional, icon: Icon, error, ok, prefix, ...inputProps }) => (
+  <div>
+    {/* visible label removed on purpose — the placeholder says it; kept for screen readers */}
+    <label htmlFor={id} className="sr-only">
+      {label}
+      {optional ? " (optional)" : ""}
+    </label>
+    <div
+      className={`flex items-center rounded-xl border bg-black transition focus-within:ring-2 ${
+        error
+          ? "border-red-500/70 focus-within:ring-red-500/20"
+          : ok
+            ? "border-[#ccf141]/50 focus-within:border-[#ccf141] focus-within:ring-[#ccf141]/20"
+            : "border-white/15 focus-within:border-[#ccf141] focus-within:ring-[#ccf141]/20"
+      }`}
+    >
+      <Icon className="ml-4 h-5 w-5 shrink-0 text-white/40" aria-hidden="true" />
+      {prefix && <span className="ml-3 border-r border-white/15 pr-3 text-base text-white/70">{prefix}</span>}
+      <input
+        id={id}
+        aria-invalid={!!error}
+        aria-describedby={error ? `${id}-err` : undefined}
+        className="min-w-0 flex-1 bg-transparent px-3 py-3 text-base text-white placeholder lg:py-2.5 lg:text-[15px]:text-white/35 focus:outline-none"
+        {...inputProps}
+      />
+      {ok && !error && <CheckCircle2 className="mr-3.5 h-5 w-5 shrink-0 text-[#ccf141]" aria-hidden="true" />}
+    </div>
+    {error && (
+      <p id={`${id}-err`} role="alert" className="mt-1.5 text-xs font-medium text-red-400">
+        {error}
+      </p>
+    )}
+  </div>
+);
+
+const STEPS = ["Your details", "Review & pay", "Your ticket"];
+
+const Stepper = ({ current }) => (
+  <>
+    {/* phone: one quiet line + thin progress bar */}
+    <div className="sm:hidden" aria-label="Booking progress">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-bold uppercase tracking-wider text-[#ccf141]">{STEPS[current - 1]}</span>
+        <span className="text-white/45">{current >= 3 ? "Done" : `Step ${current} of 2`}</span>
+      </div>
+      <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/15">
+        <div
+          className="h-full rounded-full bg-[#ccf141] transition-all duration-500"
+          style={{ width: current >= 2 ? "100%" : "50%" }}
+        />
+      </div>
+    </div>
+    <StepperFull current={current} />
+  </>
+);
+
+const StepperFull = ({ current }) => (
+  <ol className="mx-auto hidden w-full max-w-md items-center sm:flex" aria-label="Booking progress">
+    {STEPS.map((label, i) => {
+      const n = i + 1;
+      const done = current > n;
+      const active = current === n;
+      return (
+        <li key={label} className={`flex items-center ${i < STEPS.length - 1 ? "flex-1" : ""}`}>
+          <div className="flex flex-col items-center gap-1.5" aria-current={active ? "step" : undefined}>
+            <span
+              className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-black transition-all duration-300 ${
+                done
+                  ? "bg-[#ccf141] text-black"
+                  : active
+                    ? "bg-[#ccf141] text-black shadow-[0_0_18px_rgba(204,241,65,0.55)]"
+                    : "border border-white/25 text-white/50"
+              }`}
+              style={headingFont}
+            >
+              {done ? <CheckCircle2 className="h-5 w-5" /> : n}
+            </span>
+            <span
+              className={`whitespace-nowrap text-[10px] font-bold uppercase tracking-wider sm:text-xs ${
+                active || done ? "text-[#ccf141]" : "text-white/40"
+              }`}
+            >
+              {label}
+            </span>
+          </div>
+          {i < STEPS.length - 1 && (
+            <span className="relative mx-2 mb-5 h-0.5 flex-1 overflow-hidden rounded bg-white/15 sm:mx-3">
+              <span
+                className="absolute inset-y-0 left-0 rounded bg-[#ccf141] transition-all duration-500"
+                style={{ width: done ? "100%" : "0%" }}
+              />
+            </span>
+          )}
+        </li>
+      );
+    })}
+  </ol>
+);
+
+const slide = {
+  initial: (dir) => ({ opacity: 0, x: dir * 36 }),
+  animate: { opacity: 1, x: 0 },
+  exit: (dir) => ({ opacity: 0, x: dir * -36 }),
+};
 
 const PickYourTicket = () => {
-  const [cfg, setCfg] = useState(FALLBACK);
+  // live: prices/labels update by themselves when an admin saves new rates in the dashboard
+  const live = useNewYearConfig();
+  const cfg = useMemo(() => (live ? { ...FALLBACK, ...live } : FALLBACK), [live]);
   const [type, setType] = useState("couple");
-  const [people, setPeople] = useState(4);
   const [form, setForm] = useState({ name: "", phone: "", email: "", consent: false });
+  const [touched, setTouched] = useState({});
+  const [step, setStep] = useState(1); // 1 details → 2 review & pay
+  const [dir, setDir] = useState(1);
+  const [flash, setFlash] = useState(false); // brief highlight when arriving from a pass card
   const [paying, setPaying] = useState(false);
   const [holding, setHolding] = useState(false);
   const [ticket, setTicket] = useState(null); // paid ticket → shows QR
-
-  useEffect(() => {
-    getNewYearTicketConfig()
-      .then((r) => r.data?.success && setCfg({ ...FALLBACK, ...r.data.data }))
-      .catch(() => {});
-  }, []);
+  const panelRef = useRef(null);
 
   const t = cfg.tickets[type];
-  const groupMin = Math.max(cfg.tickets.group.min || 0, 2);
-  useEffect(() => {
-    if (type === "group") setPeople((p) => Math.max(p, groupMin));
-  }, [type, groupMin]);
+  const count = t.people;
+  const total = t.price;
 
-  const count = type === "group" ? people : t.people;
-  const total = type === "group" ? people * (t.price || 0) : t.price;
-  const payable = type === "group" ? !!t.payable : true;
+  // A pass card in "Choose your pass" picks the ticket and brings the form into view
+  useEffect(() => {
+    let flashTimer;
+    const onSelect = (e) => {
+      const k = e.detail?.type;
+      if (!ticket) {
+        if (["solo", "couple", "group"].includes(k)) setType(k);
+        setDir(-1);
+        setStep(1);
+        setFlash(true);
+        flashTimer = setTimeout(() => setFlash(false), 1600);
+      }
+      // wait a tick so the new step has rendered before measuring
+      setTimeout(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    };
+    window.addEventListener("ny:select-ticket", onSelect);
+    return () => {
+      window.removeEventListener("ny:select-ticket", onSelect);
+      clearTimeout(flashTimer);
+    };
+  }, [ticket]);
+
+  const errors = {
+    name: form.name.trim().length < 2 ? "Enter your full name" : "",
+    phone: !/^[6-9]\d{9}$/.test(form.phone.trim()) ? "Enter a valid 10-digit mobile number" : "",
+    email: form.email.trim() && !/\S+@\S+\.\S+/.test(form.email.trim()) ? "Enter a valid email address" : "",
+    consent: !form.consent ? "Please confirm to continue" : "",
+  };
+  const showErr = (k) => (touched[k] ? errors[k] : "");
+  const touch = (k) => () => setTouched((x) => ({ ...x, [k]: true }));
 
   const set = (k) => (e) =>
     setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
-  const validate = (needEmail) => {
-    if (form.name.trim().length < 2) return toast.error("Enter your full name"), false;
-    if (!/^[6-9]\d{9}$/.test(form.phone.trim())) return toast.error("Enter a valid 10-digit mobile number"), false;
-    if (needEmail && form.email.trim() && !/\S+@\S+\.\S+/.test(form.email.trim()))
-      return toast.error("Enter a valid email address"), false;
-    if (!form.consent) return toast.error("Please confirm you are 18+ and agree to the terms"), false;
+  // Marks every field as touched and focuses the first invalid one
+  const validateAll = (fields) => {
+    setTouched((x) => ({ ...x, ...Object.fromEntries(fields.map((k) => [k, true])) }));
+    const bad = fields.find((k) => errors[k]);
+    if (bad) {
+      document.getElementById(`ny-${bad}`)?.focus();
+      return false;
+    }
     return true;
   };
 
+  const goStep = (n) => {
+    setDir(n > step ? 1 : -1);
+    setStep(n);
+    requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  const next = (e) => {
+    e?.preventDefault();
+    if (!validateAll(["name", "phone", "email", "consent"])) return;
+    goStep(2);
+  };
+
   const pay = async () => {
-    if (!payable) return toast.error("Group pricing isn't open for online payment yet. Use Hold my spot.");
-    if (!validate(true)) return;
+    if (!validateAll(["name", "phone", "email", "consent"])) return goStep(1);
     setPaying(true);
     const toastId = toast.loading("Preparing secure payment…");
     try {
@@ -94,6 +249,15 @@ const PickYourTicket = () => {
         consent: form.consent,
       });
       toast.dismiss(toastId);
+
+      // The rate changed after this page last refreshed: don't charge a price the customer hasn't seen
+      if (data.amount !== Math.round(total * 100)) {
+        markNewYearPaymentFailed({ ticketId: data.ticketId });
+        toast.error(`The price was just updated to ${inr(data.amount / 100)}. Please review and pay again.`, { duration: 6000 });
+        refreshNewYearConfig();
+        setPaying(false);
+        return;
+      }
 
       const rzp = new window.Razorpay({
         key: data.keyId,
@@ -120,7 +284,9 @@ const PickYourTicket = () => {
               razorpay_signature: resp.razorpay_signature,
             });
             toast.success("You're in! Ticket booked.", { id: v });
+            setDir(1);
             setTicket(res.data.data);
+            requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
           } catch (e) {
             toast.error(
               e.response?.data?.message ||
@@ -146,7 +312,7 @@ const PickYourTicket = () => {
   };
 
   const hold = async () => {
-    if (!validate(false)) return;
+    if (!validateAll(["name", "phone", "consent"])) return;
     setHolding(true);
     try {
       const { data } = await createNewYearEnquiry({
@@ -180,78 +346,100 @@ const PickYourTicket = () => {
   };
 
   const cards = ["solo", "couple", "group"];
+  // Both lines come from the saved rates (Dashboard → NewYear Rates)
+  const subOf = (k) => {
+    const n = cfg.tickets[k].people;
+    return `${n} ${n > 1 ? "people" : "person"}`;
+  };
+  const noteOf = (k) => {
+    const c = cfg.tickets[k];
+    return c.regularPrice > c.price ? `Regular ${inr(c.regularPrice)}` : c.tag || "";
+  };
+  const currentStep = ticket ? 3 : step;
 
   return (
-    <section id="tickets" className="relative w-full scroll-mt-20 overflow-hidden bg-black text-white border-t border-white/10 py-14 sm:py-20 lg:py-24">
-      <div className="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full bg-[#ccf141]/[0.06] blur-[120px]" />
-      <div className="relative mx-auto w-full max-w-[1240px] px-5 sm:px-10">
+    <section id="tickets" className="relative w-full scroll-mt-20 overflow-hidden bg-black text-white border-t border-white/10 py-12 sm:py-14 lg:py-20">
+      <div className="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full bg-[#ccf141]/6 blur-[120px]" />
+      <div className="relative mx-auto w-full max-w-4xl lg:max-w-5xl px-5 sm:px-8">
+        <div className="lg:grid lg:grid-cols-[420px_460px] lg:items-start lg:justify-center lg:gap-24 xl:gap-32">
+          <div>
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.4 }}
           transition={{ duration: 0.6, ease: "easeOut" }}
         >
-          <h2 className="uppercase font-black leading-[0.95] tracking-tight text-5xl sm:text-6xl" style={headingFont}>
+          <h2 className="uppercase font-black leading-[0.95] tracking-tight text-[2.5rem] sm:text-5xl lg:text-[2.6rem]" style={headingFont}>
             <span className="text-white">Pick your </span>
             <span className="text-[#ccf141]">ticket.</span>
           </h2>
-          <p className="mt-3 max-w-3xl text-sm sm:text-base text-white/70">
+          <p className="mt-2 text-sm text-white/60 sm:hidden">Full night access · 18+ only</p>
+          <p className="mt-3 hidden max-w-md text-sm text-white/65 sm:block lg:mt-4 lg:max-w-xs lg:text-[13px] lg:leading-relaxed">
             Every ticket includes the full night: carnival, games, boxing showcases, Box &amp; Beat, DJ, food and mocktails. 18+ only, ID checked at entry.
           </p>
         </motion.div>
 
         {/* Ticket cards */}
-        <div role="radiogroup" aria-label="Ticket type" className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-          {cards.map((k) => {
-            const c = cfg.tickets[k];
-            const active = type === k;
-            const sub =
-              k === "solo" ? "1 person · Early bird" : k === "couple" ? "2 people" : c.min ? `${c.min}+ people` : "Friend crews & teams";
-            const note =
-              k === "solo" ? (c.regularPrice ? `Regular ${inr(c.regularPrice)}` : "") : k === "couple" ? "One ticket for two" : "Per person";
-            return (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => setType(k)}
-                className={`flex items-center justify-between gap-4 rounded-2xl border p-4 text-left transition cursor-pointer sm:flex-col sm:items-start sm:justify-start sm:gap-0 sm:p-5 ${
-                  active
-                    ? "border-[#ccf141] bg-[#ccf141]/[0.08] shadow-[0_0_28px_rgba(204,241,65,0.22)]"
-                    : "border-white/12 bg-white/[0.03] hover:border-[#ccf141]/50"
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${
-                        active ? "border-[#ccf141] bg-[#ccf141]" : "border-white/30"
-                      }`}
-                    >
-                      {active && <span className="h-2 w-2 rounded-full bg-black" />}
-                    </span>
-                    <p className="text-2xl font-black uppercase leading-none sm:text-3xl" style={headingFont}>{c.label}</p>
+        {!ticket && (
+          <>
+          <div id="ny-ticket-cards" role="radiogroup" aria-label="Ticket type" className="mt-6 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4 lg:mt-7 lg:grid-cols-1 lg:gap-3.5">
+            {cards.map((k) => {
+              const c = cfg.tickets[k];
+              const active = type === k;
+              const sub = subOf(k);
+              const note = noteOf(k);
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setType(k)}
+                  className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3.5 text-center transition cursor-pointer active:scale-[0.97] sm:items-start sm:justify-start sm:gap-0 sm:rounded-2xl sm:p-4 sm:text-left lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:px-5 lg:py-3.5 ${
+                    active
+                      ? "border-[#ccf141] bg-[#ccf141]/10 shadow-[0_0_24px_rgba(204,241,65,0.22)]"
+                      : "border-white/12 bg-white/3 hover:border-[#ccf141]/50"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`hidden h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition sm:flex ${
+                          active ? "border-[#ccf141] bg-[#ccf141]" : "border-white/30"
+                        }`}
+                      >
+                        {active && <span className="h-2 w-2 rounded-full bg-black" />}
+                      </span>
+                      <p className={`text-base font-black uppercase leading-none sm:text-2xl lg:text-xl ${active ? "text-white" : "text-white/80 sm:text-white"}`} style={headingFont}>{c.label}</p>
+                    </div>
+                    <p className="mt-1.5 hidden pl-7.5 text-xs text-white/65 sm:block">{sub}</p>
                   </div>
-                  <p className="mt-1.5 pl-[30px] text-sm text-white/65">{sub}</p>
-                </div>
-                <div className="shrink-0 text-right sm:mt-4 sm:text-left">
-                  <p className="text-3xl font-black leading-none text-[#ccf141] sm:text-4xl" style={headingFont}>
-                    {k === "group" && !c.price ? <span className="text-xl sm:text-2xl">On request</span> : inr(c.price)}
-                  </p>
-                  {note && <p className="mt-1.5 text-xs text-white/55">{note}</p>}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                  <div className="shrink-0 sm:mt-3 lg:mt-0 lg:text-right">
+                    <p className="text-lg font-black leading-none text-[#ccf141] sm:text-3xl lg:text-2xl" style={headingFont}>
+                      {inr(c.price)}
+                    </p>
+                    {note && <p className="mt-1.5 hidden text-xs text-white/55 sm:block">{note}</p>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {/* phone: one quiet line for the selected pass instead of text inside every tile */}
+          <p className="mt-2.5 text-center text-xs text-white/55 sm:hidden">
+            {[subOf(type), noteOf(type)].filter(Boolean).join(" · ")}
+          </p>
+          </>
+        )}
+          </div>
 
-        <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_1fr]">
-          {/* Your booking */}
-          <div className={`${ticket ? "order-1" : "order-2"} rounded-2xl border border-[#ccf141]/60 bg-[#050509] p-4 sm:p-7`}>
-            <AnimatePresence mode="wait">
+        {/* Booking steps */}
+        <div ref={panelRef} className="mx-auto mt-8 w-full max-w-xl scroll-mt-24 lg:mx-0 lg:mt-1 lg:max-w-none">
+          <Stepper current={currentStep} />
+
+          <div className="relative mt-6 overflow-hidden rounded-2xl border border-[#ccf141]/40 bg-[#050509] p-4 sm:p-6 lg:p-5">
+            <AnimatePresence mode="wait" custom={dir} initial={false}>
               {ticket ? (
-                <motion.div key="done" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="text-center">
+                <motion.div key="done" variants={slide} custom={dir} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.25 }} className="text-center">
                   <CheckCircle2 className="mx-auto h-10 w-10 text-[#ccf141]" />
                   <h3 className="mt-3 text-3xl font-black uppercase text-[#ccf141]" style={headingFont}>You're in!</h3>
                   <p className="mt-1 text-sm text-white/70">
@@ -267,82 +455,164 @@ const PickYourTicket = () => {
                     <Download className="h-4 w-4" /> Download QR
                   </button>
                 </motion.div>
-              ) : (
-                <motion.div key="book" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                  <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.25em] text-[#ccf141]" style={headingFont}>
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ccf141] text-[11px] text-black">2</span>
-                    Review &amp; pay
-                  </p>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="text-2xl sm:text-3xl font-black uppercase" style={headingFont}>{t.label} ticket</h3>
-                    {type === "group" && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm text-white/65">People</span>
-                        <button type="button" aria-label="Fewer people" onClick={() => setPeople((p) => Math.max(groupMin, p - 1))}
-                          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-white/20 hover:border-[#ccf141]"><Minus className="h-4 w-4" /></button>
-                        <span className="w-8 text-center text-2xl font-black" style={headingFont}>{people}</span>
-                        <button type="button" aria-label="More people" onClick={() => setPeople((p) => Math.min(cfg.maxGroupPeople, p + 1))}
-                          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-white/20 hover:border-[#ccf141]"><Plus className="h-4 w-4" /></button>
-                      </div>
-                    )}
+              ) : step === 1 ? (
+                <motion.form
+                  key="details"
+                  noValidate
+                  onSubmit={next}
+                  variants={slide}
+                  custom={dir}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  transition={{ duration: 0.25 }}
+                >
+                  {/* what they are booking */}
+                  <div className={`flex items-center justify-between gap-3 rounded-xl border bg-[#ccf141]/8 px-4 py-3 transition-all duration-500 ${
+                    flash ? "border-[#ccf141] shadow-[0_0_28px_rgba(204,241,65,0.45)]" : "border-[#ccf141]/30"
+                  }`}>
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-2 text-base font-black uppercase leading-tight" style={headingFont}>
+                        <span className="truncate">{t.label} · {count} {count > 1 ? "people" : "person"}</span>
+                        <button type="button"
+                          onClick={() => document.getElementById("ny-ticket-cards")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                          className="shrink-0 cursor-pointer text-[11px] font-bold normal-case lg:hidden tracking-normal text-[#ccf141] underline underline-offset-2 transition hover:text-white">
+                          Change
+                        </button>
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-xl font-black text-white sm:text-2xl" style={headingFont}>
+                      {inr(total)}
+                    </p>
                   </div>
-                  <dl className="mt-5 divide-y divide-white/10 border-t border-white/10 text-sm sm:text-base">
-                    <div className="flex justify-between py-3"><dt className="text-white/65">People</dt><dd className="font-bold">{count}</dd></div>
+
+                  <div className="mt-4 space-y-3">
+                    <Field
+                      id="ny-name"
+                      label="Full name"
+                      icon={User}
+                      placeholder="Full name"
+                      value={form.name}
+                      onChange={set("name")}
+                      onBlur={touch("name")}
+                      error={showErr("name")}
+                      ok={!errors.name}
+                      autoComplete="name"
+                      enterKeyHint="next"
+                    />
+                    <Field
+                      id="ny-phone"
+                      label="Mobile / WhatsApp number"
+                      icon={Phone}
+                      prefix="+91"
+                      placeholder="WhatsApp number (10 digits)"
+                      inputMode="numeric"
+                      type="tel"
+                      maxLength={10}
+                      value={form.phone}
+                      onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value.replace(/\D/g, "") }))}
+                      onBlur={touch("phone")}
+                      error={showErr("phone")}
+                      ok={!errors.phone}
+                      autoComplete="tel-national"
+                      enterKeyHint="next"
+                    />
+                    <Field
+                      id="ny-email"
+                      label="Email"
+                      optional
+                      icon={Mail}
+                      type="email"
+                      placeholder="Email for receipt (optional)"
+                      value={form.email}
+                      onChange={set("email")}
+                      onBlur={touch("email")}
+                      error={showErr("email")}
+                      ok={!!form.email.trim() && !errors.email}
+                      autoComplete="email"
+                      enterKeyHint="done"
+                    />
+
+                    <div>
+                      <label className={`flex cursor-pointer items-center gap-3 px-1 text-xs transition sm:text-[13px] ${showErr("consent") ? "text-red-300" : ""}`}>
+                        <input id="ny-consent" type="checkbox" checked={form.consent} onChange={set("consent")} onBlur={touch("consent")}
+                          className="h-4 w-4 shrink-0 accent-[#ccf141]" />
+                        <span className="text-white/65">I'm 18+ and agree to be contacted about this booking</span>
+                      </label>
+                      {showErr("consent") && <p role="alert" className="mt-1.5 text-xs font-medium text-red-400">{errors.consent}</p>}
+                    </div>
+                  </div>
+
+                    <button
+                      type="submit"
+                      className="group mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#ccf141] py-4 text-base font-black uppercase tracking-wide text-black shadow-[0_10px_30px_-10px_rgba(204,241,65,0.5)] transition hover:bg-white active:scale-[0.99]"
+                      style={headingFont}
+                    >
+                      Continue to payment
+                      <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+                    </button>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-white/55">
+                    {(
+                      <button type="button" onClick={hold} disabled={holding}
+                        className="cursor-pointer font-bold text-white underline decoration-white/30 underline-offset-4 transition hover:text-[#ccf141] disabled:opacity-50">
+                        {holding ? "Submitting…" : "Submit"}
+                      </button>
+                    )}
+                    <a href={whatsappHref} target="_blank" rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-bold text-white underline decoration-white/30 underline-offset-4 transition hover:text-[#ccf141]">
+                      <MessageCircle className="h-4 w-4 text-[#ccf141]" /> WhatsApp us
+                    </a>
+                  </div>
+                </motion.form>
+              ) : (
+                <motion.div key="pay" variants={slide} custom={dir} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.25 }}>
+                  <h3 className="text-[1.4rem] font-black uppercase leading-tight sm:text-2xl" style={headingFont}>Review your booking</h3>
+
+                  <div className="mt-4 rounded-xl border border-white/10 bg-white/3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-xs font-bold uppercase tracking-widest text-white/50">Your details</p>
+                      <button type="button" onClick={() => goStep(1)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#ccf141] transition hover:text-white">
+                        <Pencil className="h-3.5 w-3.5" /> Edit
+                      </button>
+                    </div>
+                    <dl className="mt-3 space-y-2 text-sm">
+                      <div className="flex items-center gap-3"><User className="h-4 w-4 shrink-0 text-white/40" /><dd className="min-w-0 truncate font-semibold">{form.name.trim()}</dd></div>
+                      <div className="flex items-center gap-3"><Phone className="h-4 w-4 shrink-0 text-white/40" /><dd className="font-semibold">+91 {form.phone}</dd></div>
+                      {form.email.trim() && (
+                        <div className="flex items-center gap-3"><Mail className="h-4 w-4 shrink-0 text-white/40" /><dd className="min-w-0 truncate font-semibold">{form.email.trim()}</dd></div>
+                      )}
+                    </dl>
+                  </div>
+
+                  <dl className="mt-4 divide-y divide-white/10 border-y border-white/10 text-sm sm:text-base">
+                    <div className="flex justify-between py-3"><dt className="text-white/65">Ticket</dt><dd className="font-bold uppercase">{t.label} · {count} {count > 1 ? "people" : "person"}</dd></div>
                     <div className="flex items-end justify-between py-4">
                       <dt className="text-white/65">Total</dt>
-                      <dd className="text-4xl font-black text-white" style={headingFont}>
-                        {payable ? inr(total) : "On request"}
-                      </dd>
+                      <dd className="text-3xl font-black text-white" style={headingFont}>{inr(total)}</dd>
                     </div>
                   </dl>
-                  <button type="button" onClick={pay} disabled={paying || !payable}
-                    className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ccf141] py-4 text-base font-black uppercase tracking-wide text-black shadow-[0_10px_30px_-10px_rgba(204,241,65,0.5)] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+
+                  <button type="button" onClick={pay} disabled={paying}
+                    className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#ccf141] py-4 text-base font-black uppercase tracking-wide text-black shadow-[0_10px_30px_-10px_rgba(204,241,65,0.5)] transition hover:bg-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                     style={headingFont}>
-                    {paying ? <><Loader2 className="h-5 w-5 animate-spin" /> Processing…</> : payable ? "Pay & book securely" : "Group pricing coming soon"}
+                    {paying ? <><Loader2 className="h-5 w-5 animate-spin" /> Processing…</> : <><Lock className="h-4 w-4" /> Pay {inr(total)} securely</>}
                   </button>
-                  <p className="mt-3 flex items-center gap-1.5 text-xs text-white/55">
+
+                  <button type="button" onClick={() => goStep(1)} disabled={paying}
+                    className="mx-auto mt-3 flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-white/60 transition hover:text-white disabled:opacity-40">
+                    <ArrowLeft className="h-4 w-4" /> Back to details
+                  </button>
+
+                  <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-white/55">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#ccf141]" /> Secure payment via Razorpay (UPI, cards, netbanking)
                   </p>
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
-
-          {/* Details + enquiry */}
-          <div className={`${ticket ? "order-2" : "order-1"} rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-7`}>
-            <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-[#ccf141]" style={headingFont}>
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ccf141] text-[11px] text-black">1</span>
-              Your details
-            </p>
-            <p className="mt-1 text-xs text-white/50">Crew booking or a question? Use Submit or WhatsApp below.</p>
-            <div className="mt-4 space-y-4">
-              <label className="block text-sm font-semibold">Full name
-                <input className={`${inputCls} mt-1.5 font-normal`} placeholder="Your name" value={form.name} onChange={set("name")} autoComplete="name" />
-              </label>
-              <label className="block text-sm font-semibold">Mobile / WhatsApp number
-                <input className={`${inputCls} mt-1.5 font-normal`} placeholder="10-digit mobile number" inputMode="numeric" maxLength={10}
-                  value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value.replace(/\D/g, "") }))} autoComplete="tel-national" />
-              </label>
-              <label className="block text-sm font-semibold">Email <span className="font-normal text-white/50">(for your payment receipt)</span>
-                <input className={`${inputCls} mt-1.5 font-normal`} type="email" placeholder="you@example.com" value={form.email} onChange={set("email")} autoComplete="email" />
-              </label>
-              <label className="flex cursor-pointer items-start gap-3 text-sm text-white/75">
-                <input type="checkbox" checked={form.consent} onChange={set("consent")} className="mt-1 h-5 w-5 shrink-0 accent-[#ccf141]" />
-                <span>I am 18+ and agree that BXC may call or WhatsApp me about this booking.</span>
-              </label>
-              <div className="grid gap-3 min-[420px]:grid-cols-2">
-              <button type="button" onClick={hold} disabled={holding}
-                className="w-full cursor-pointer rounded-lg border border-white/70 py-3.5 text-sm font-black uppercase tracking-wide transition hover:border-[#ccf141] hover:text-[#ccf141] disabled:opacity-50"
-                style={headingFont}>
-                {holding ? "Submitting…" : "Submit"}
-              </button>
-              <a href={whatsappHref} target="_blank" rel="noopener noreferrer"
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 py-3.5 text-sm font-bold uppercase tracking-wide transition hover:border-[#ccf141] hover:text-[#ccf141]">
-                <MessageCircle className="h-4 w-4 text-[#ccf141]" /> WhatsApp
-              </a>
-              </div>
-            </div>
-          </div>
+        </div>
         </div>
       </div>
     </section>

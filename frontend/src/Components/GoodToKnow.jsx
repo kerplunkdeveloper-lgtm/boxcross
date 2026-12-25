@@ -1,14 +1,16 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Minus } from "lucide-react";
+import { Phone } from "lucide-react";
 
 const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
 
 const PHONE_DISPLAY = "+91 89255 56800";
 const PHONE_LINK = "tel:+918925556800";
 
-// `a: null` = answer not confirmed yet → shows a "contact us" line instead.
-// Fill these in once the organisers confirm the details.
+// `a: null` = answer not confirmed yet. Those questions stay hidden (SHOW_UNANSWERED = false)
+// until the organisers confirm the details: just fill in `a` and the question appears.
+const SHOW_UNANSWERED = false; // true = also list unanswered ones with a "call us" line
+
 const FAQS = [
   { q: "Who can attend?", a: "Anyone aged 18+. Come as a couple, with your friends, or solo." },
   { q: "Do I need to be fit?", a: null },
@@ -26,89 +28,97 @@ const FAQS = [
 ];
 
 const GoodToKnow = () => {
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(0);
+  const items = FAQS.filter((f) => SHOW_UNANSWERED || f.a);
 
   return (
-    <section className="relative w-full overflow-hidden bg-black text-white border-t border-white/10 py-14 sm:py-20 lg:py-24">
-      <div className="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full bg-[#ccf141]/[0.06] blur-[120px]" />
-
-      <div className="relative mx-auto w-full max-w-[1240px] px-5 sm:px-10">
-        <div className="max-w-4xl">
-          <motion.h2
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.5 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-            className="mb-8 sm:mb-10 uppercase font-black leading-[0.95] tracking-tight text-5xl sm:text-6xl"
+    <section className="relative w-full overflow-hidden border-t border-white/10 bg-black py-12 text-white sm:py-16 lg:py-20">
+      <div className="relative mx-auto grid w-full max-w-5xl gap-8 px-5 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+        {/* heading + contact */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.5 }}
+          transition={{ duration: 0.55, ease: "easeOut" }}
+          className="lg:sticky lg:top-28 lg:self-start"
+        >
+          <h2
+            className="text-4xl font-black uppercase leading-[0.95] tracking-tight sm:text-5xl"
             style={headingFont}
           >
-            <span className="text-white">Good to </span>
-            <span className="text-[#ccf141]">know</span>
-          </motion.h2>
+            Good to <span className="text-[#ccf141]">know</span>
+          </h2>
+          <a
+            href={PHONE_LINK}
+            className="mt-4 inline-flex items-center gap-2 text-sm text-white/55 transition hover:text-[#ccf141]"
+          >
+            <Phone className="h-4 w-4 text-[#ccf141]" />
+            More questions? {PHONE_DISPLAY}
+          </a>
+        </motion.div>
 
-          <div className="border-t border-white/15">
-            {FAQS.map((item, i) => {
-              const isOpen = open === i;
-              return (
-                <motion.div
-                  key={item.q}
-                  initial={{ opacity: 0, y: 14 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.6 }}
-                  transition={{ duration: 0.4, delay: (i % 5) * 0.04 }}
-                  className={`border-b border-white/15 transition-colors ${isOpen ? "bg-[#ccf141]/[0.04]" : ""}`}
+        {/* questions */}
+        <div className="border-t border-white/10">
+          {items.map((item, i) => {
+            const isOpen = open === i;
+            return (
+              <div key={item.q} className="relative border-b border-white/10">
+                {/* lime marker on the open row */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-0 top-0 h-full w-0.5 origin-top bg-[#ccf141] transition-transform duration-300 ${
+                    isOpen ? "scale-y-100" : "scale-y-0"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setOpen(isOpen ? null : i)}
+                  aria-expanded={isOpen}
+                  className="group flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 py-4 pl-4 pr-1 text-left"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setOpen(isOpen ? null : i)}
-                    aria-expanded={isOpen}
-                    className="group flex min-h-[56px] w-full cursor-pointer items-center justify-between gap-4 px-1 py-4 text-left sm:py-5"
+                  <span
+                    className={`text-[15px] font-semibold leading-snug transition-colors sm:text-base ${
+                      isOpen ? "text-[#ccf141]" : "text-white/90 group-hover:text-white"
+                    }`}
                   >
-                    <span
-                      className={`text-base sm:text-lg font-bold transition-colors ${
-                        isOpen ? "text-[#ccf141]" : "text-white group-hover:text-[#ccf141]"
-                      }`}
-                    >
-                      {item.q}
-                    </span>
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ${
-                        isOpen
-                          ? "rotate-180 border-[#ccf141] bg-[#ccf141] text-black"
-                          : "border-[#ccf141]/50 text-[#ccf141]"
-                      }`}
-                    >
-                      {isOpen ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                    </span>
-                  </button>
+                    {item.q}
+                  </span>
+                  {/* a thin plus that turns into a cross */}
+                  <span
+                    aria-hidden="true"
+                    className={`relative h-3.5 w-3.5 shrink-0 transition-transform duration-300 ${isOpen ? "rotate-45" : ""}`}
+                  >
+                    <span className={`absolute left-0 top-1/2 h-px w-full -translate-y-1/2 transition-colors ${isOpen ? "bg-[#ccf141]" : "bg-white/60"}`} />
+                    <span className={`absolute left-1/2 top-0 h-full w-px -translate-x-1/2 transition-colors ${isOpen ? "bg-[#ccf141]" : "bg-white/60"}`} />
+                  </span>
+                </button>
 
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.28, ease: "easeInOut" }}
-                        className="overflow-hidden"
-                      >
-                        <p className="px-1 pb-5 pr-12 text-sm sm:text-base leading-relaxed text-white/75">
-                          {item.a ?? (
-                            <>
-                              We'll share the details soon. For now, call us on{" "}
-                              <a href={PHONE_LINK} className="font-semibold text-[#ccf141] underline underline-offset-4">
-                                {PHONE_DISPLAY}
-                              </a>
-                              .
-                            </>
-                          )}
-                        </p>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </motion.div>
-              );
-            })}
-          </div>
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.26, ease: "easeInOut" }}
+                      className="overflow-hidden"
+                    >
+                      <p className="pb-5 pl-4 pr-8 text-sm leading-relaxed text-white/65 sm:text-[15px]">
+                        {item.a ?? (
+                          <>
+                            We'll share the details soon. For now, call us on{" "}
+                            <a href={PHONE_LINK} className="font-semibold text-[#ccf141] underline underline-offset-4">
+                              {PHONE_DISPLAY}
+                            </a>
+                            .
+                          </>
+                        )}
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>

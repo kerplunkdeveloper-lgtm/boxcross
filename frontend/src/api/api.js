@@ -341,7 +341,7 @@ export const deleteOfferVideo = (offerKey, slot) =>
   API.delete(`/offer-videos/${offerKey}/${slot}`);
 
 // ── New Year party tickets ──
-export const getNewYearTicketConfig = () => API.get("/newyear-tickets/config");
+export const getNewYearTicketConfig = () => API.get("/newyear-tickets/config", { params: { _t: Date.now() } });
 export const createNewYearOrder = (data) => API.post("/newyear-tickets/order", data);
 export const verifyNewYearPayment = (data) => API.post("/newyear-tickets/verify", data);
 export const markNewYearPaymentFailed = (data) => API.post("/newyear-tickets/failed", data);
@@ -352,3 +352,7 @@ export const checkInNewYearTicket = (data) => API.post("/newyear-tickets/checkin
 export const updateNewYearTicket = (id, data) => API.put(`/newyear-tickets/${id}`, data);
 export const deleteNewYearTicket = (id) => API.delete(`/newyear-tickets/${id}`);
 export const resendNewYearTicket = (id) => API.post(`/newyear-tickets/${id}/resend`);
+
+// New Year rates (admin) — pass titles, people, prices and the text around them
+export const getNewYearRates = () => API.get("/newyear-tickets/rates");
+export const updateNewYearRates = (data) => API.put("/newyear-tickets/rates", data);

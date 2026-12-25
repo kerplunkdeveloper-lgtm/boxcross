@@ -92,6 +92,7 @@ const NewYearOffer = lazy(() => import("./pages/NewYearOffer"));
 const DashboardNewYearOffer = lazy(() => import("./pages/DashboardNewYearOffer"));
 const NewYearTicketView = lazy(() => import("./pages/NewYearTicketView"));
 const DashboardNewYearTickets = lazy(() => import("./pages/DashboardNewYearTickets"));
+const DashboardNewYearRates = lazy(() => import("./pages/DashboardNewYearRates"));
 
 // import LeadModal from "./Components/LeadModal";
 
@@ -358,6 +359,7 @@ const App = () => {
                   {/* New Year Offer Banners */}
                   <Route path="newyear-offer" element={<DashboardNewYearOffer />} />
                   <Route path="newyear-offer/party-payments" element={<DashboardNewYearTickets />} />
+                  <Route path="newyear-offer/rates" element={<DashboardNewYearRates />} />
                 </Route>
               </Routes>
             </Suspense>

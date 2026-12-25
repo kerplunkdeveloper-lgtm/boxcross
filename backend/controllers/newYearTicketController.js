@@ -2,6 +2,9 @@ const crypto = require("crypto");
 const Razorpay = require("razorpay");
 const NewYearTicket = require("../models/NewYearTicket");
 const cfg = require("../config/newYearTickets");
+const NewYearRate = require("../models/NewYearRate");
+
+const MAX_ENQUIRY_PEOPLE = 50;
 const { sendNewYearTicket } = require("../services/whatsapp");
 
 // Express 4 doesn't catch rejected promises — keep one bad request from crashing the server
@@ -31,19 +34,10 @@ const makeTicketCode = () => {
 };
 
 // Work out people + amount from the ticket type (never trust the browser)
-const priceTicket = (ticketType, peopleInput) => {
-  const t = cfg.tickets[ticketType];
+const priceTicket = async (ticketType) => {
+  const t = (await cfg.getCatalogue()).tickets[ticketType];
   if (!t) return { error: "Invalid ticket type" };
-  if (ticketType === "group") {
-    const people = Math.floor(Number(peopleInput));
-    if (!Number.isFinite(people) || people < Math.max(cfg.tickets.group.min, 2)) {
-      return { error: `Group tickets need at least ${cfg.tickets.group.min || 2} people` };
-    }
-    if (people > cfg.MAX_GROUP_PEOPLE) {
-      return { error: `For more than ${cfg.MAX_GROUP_PEOPLE} people please contact us` };
-    }
-    return { people, amount: people * t.price, payable: t.payable };
-  }
+  // Every pass (stag / couple / group) is a fixed bundle: people and price come from config
   return { people: t.people, amount: t.price, payable: true };
 };
 
@@ -81,7 +75,7 @@ async function deliverWhatsApp(ticket, force = false) {
     { new: true }
   );
   if (!claim) return { ok: true, skipped: true }; // already sent / being sent elsewhere
-  const r = await sendNewYearTicket(claim, cfg);
+  const r = await sendNewYearTicket(claim, await cfg.getCatalogue());
   claim.whatsappStatus = r.ok ? "sent" : "failed";
   claim.whatsappError = r.ok ? "" : r.error || "";
   claim.whatsappMessageId = r.id || "";
@@ -92,17 +86,20 @@ async function deliverWhatsApp(ticket, force = false) {
 }
 
 // @route GET /api/newyear-tickets/config   (public)
-exports.getConfig = (req, res) => {
+exports.getConfig = safe(async (req, res) => {
+  const c = await cfg.getCatalogue();
+  res.set("Cache-Control", "no-store"); // rates must always be fresh
   res.json({
     success: true,
     data: {
-      eventName: cfg.eventName,
-      eventDate: cfg.eventDate,
-      maxGroupPeople: cfg.MAX_GROUP_PEOPLE,
-      tickets: cfg.tickets,
+      eventName: c.eventName,
+      eventDate: c.eventDate,
+      maxGroupPeople: c.MAX_GROUP_PEOPLE,
+      tickets: c.tickets,
+      display: c.display,
     },
   });
-};
+});
 
 // @route POST /api/newyear-tickets/order   (public)
 // Creates the pending ticket + a Razorpay order for the server-calculated amount.
@@ -121,7 +118,7 @@ exports.createOrder = async (req, res) => {
     if (!consent) {
       return res.status(400).json({ success: false, message: "Please confirm you are 18+ and accept the terms" });
     }
-    const priced = priceTicket(ticketType, people);
+    const priced = await priceTicket(ticketType);
     if (priced.error) return res.status(400).json({ success: false, message: priced.error });
     if (!priced.payable) {
       return res.status(400).json({
@@ -244,8 +241,8 @@ exports.createEnquiry = async (req, res) => {
     if (!phoneOk(phone)) {
       return res.status(400).json({ success: false, message: "Enter a valid 10-digit mobile number" });
     }
-    if (!Number.isFinite(n) || n < 1 || n > cfg.MAX_GROUP_PEOPLE) {
-      return res.status(400).json({ success: false, message: "Enter how many people (1-" + cfg.MAX_GROUP_PEOPLE + ")" });
+    if (!Number.isFinite(n) || n < 1 || n > MAX_ENQUIRY_PEOPLE) {
+      return res.status(400).json({ success: false, message: "Enter how many people (1-" + MAX_ENQUIRY_PEOPLE + ")" });
     }
     if (!consent) {
       return res.status(400).json({ success: false, message: "Please confirm you are 18+ and agree to be contacted" });
@@ -284,7 +281,8 @@ exports.getTicketByCode = safe(async (req, res) => {
   const code = String(req.params.code || "").toUpperCase();
   const t = await NewYearTicket.findOne({ ticketCode: code, paymentStatus: "success" });
   if (!t) return res.status(404).json({ success: false, message: "Ticket not found" });
-  res.json({ success: true, data: { ...publicTicket(t), eventName: cfg.eventName, eventDate: cfg.eventDate } });
+  const c = await cfg.getCatalogue();
+  res.json({ success: true, data: { ...publicTicket(t), eventName: c.eventName, eventDate: c.eventDate } });
 });
 
 // @route POST /api/newyear-tickets/webhook   (Razorpay → server)
@@ -430,5 +428,55 @@ exports.resendTicket = safe(async (req, res) => {
     success: r.ok,
     message: r.ok ? "Ticket sent on WhatsApp" : `WhatsApp failed: ${r.error}`,
     data: fresh,
+  });
+});
+
+// ── Rates (admin) ─────────────────────────────────────────────
+
+// @route GET /api/newyear-tickets/rates   (admin)
+exports.getRates = safe(async (req, res) => {
+  const { display, passes } = await cfg.loadRates();
+  res.json({ success: true, data: { display, passes: cfg.KEYS.map((key) => ({ key, ...passes[key] })) } });
+});
+
+const str = (v, max) => String(v ?? "").trim().slice(0, max);
+const whole = (v) => Math.round(Number(v));
+
+// @route PUT /api/newyear-tickets/rates   (admin)
+// Only changes what customers are charged from now on; existing bookings keep their amount.
+exports.updateRates = safe(async (req, res) => {
+  const { display = {}, passes = [] } = req.body || {};
+  const bad = (message) => res.status(400).json({ success: false, message });
+
+  const cleanPasses = [];
+  for (const key of cfg.KEYS) {
+    const p = passes.find((x) => x && x.key === key);
+    if (!p) return bad(`Missing the ${key} pass`);
+    const price = whole(p.price);
+    const people = whole(p.people);
+    const strikePrice = p.strikePrice === "" || p.strikePrice == null ? 0 : whole(p.strikePrice);
+    const cardTitle = str(p.cardTitle, 30);
+    const label = str(p.label, 20);
+    if (!cardTitle || !label) return bad("Every pass needs a card title and a ticket name");
+    if (!Number.isFinite(price) || price < 1 || price > 1000000) return bad(`${cardTitle}: enter a price between ₹1 and ₹10,00,000`);
+    if (!Number.isFinite(people) || people < 1 || people > MAX_ENQUIRY_PEOPLE) return bad(`${cardTitle}: people must be 1 to ${MAX_ENQUIRY_PEOPLE}`);
+    if (!Number.isFinite(strikePrice) || strikePrice < 0) return bad(`${cardTitle}: invalid crossed-out price`);
+    cleanPasses.push({ key, cardTitle, label, tag: str(p.tag, 30), people, price, strikePrice, showGst: p.showGst !== false });
+  }
+
+  const set = {
+    heading: str(display.heading, 60) || cfg.DEFAULT_DISPLAY.heading,
+    perkLine1: str(display.perkLine1, 60),
+    perkLine2: str(display.perkLine2, 60),
+    pillText: str(display.pillText, 60),
+    gstLabel: str(display.gstLabel, 15) || cfg.DEFAULT_DISPLAY.gstLabel,
+    passes: cleanPasses,
+  };
+  await NewYearRate.findOneAndUpdate({ key: "default" }, { $set: set }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  const { display: d, passes: ps } = await cfg.loadRates();
+  res.json({
+    success: true,
+    message: "Rates saved",
+    data: { display: d, passes: cfg.KEYS.map((key) => ({ key, ...ps[key] })) },
   });
 });

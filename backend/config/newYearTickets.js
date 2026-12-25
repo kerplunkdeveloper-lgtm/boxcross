@@ -1,25 +1,91 @@
 // Ticket catalogue for the New Year party. Prices are decided HERE on the
-// server — the browser only says which ticket and how many people.
+// server — the browser only says which ticket.
 //
-// GROUP pricing is not final yet: set NEWYEAR_GROUP_PRICE (₹ per person) and
-// NEWYEAR_GROUP_MIN (minimum people) in .env. Until then group tickets can
-// only be enquired about, not paid for.
-const groupPrice = Number(process.env.NEWYEAR_GROUP_PRICE) || 0;
-const groupMin = Number(process.env.NEWYEAR_GROUP_MIN) || 0;
+// Every pass is a fixed bundle (price is for the whole pass, not per person).
+// The values below are only the DEFAULTS: what admins save in
+// Dashboard → New Year Offer → NewYear Rates (NewYearRate model) overrides them.
+const NewYearRate = require("../models/NewYearRate");
 
-module.exports = {
-  eventName: "Fitness Rave 2027",
-  eventDate: "31 Dec 2026",
-  MAX_GROUP_PEOPLE: 50,
-  tickets: {
-    solo: { label: "Solo", people: 1, price: Number(process.env.NEWYEAR_SOLO_PRICE) || 2499, regularPrice: 3499, perPerson: false },
-    couple: { label: "Couple", people: 2, price: 4999, perPerson: false },
-    group: {
-      label: "Group",
-      min: groupMin,
-      price: groupPrice, // per person
-      perPerson: true,
-      payable: groupPrice > 0 && groupMin > 1,
-    },
+const DEFAULT_DISPLAY = {
+  heading: "Choose your pass",
+  perkLine1: "Unlimited energy",
+  perkLine2: "Complimentary welcome drink",
+  pillText: "No alcohol. All the energy.",
+  gstLabel: "+ GST",
+};
+
+const DEFAULT_PASSES = {
+  solo: {
+    cardTitle: "Stag entry",
+    label: "Stag",
+    tag: "",
+    people: 1,
+    price: Number(process.env.NEWYEAR_SOLO_PRICE) || 999,
+    strikePrice: 0,
+    showGst: true,
+  },
+  couple: { cardTitle: "Couple entry", label: "Couple", tag: "", people: 2, price: 1599, strikePrice: 0, showGst: true },
+  group: {
+    cardTitle: "Group of 5",
+    label: "Group",
+    tag: "",
+    people: 5,
+    price: Number(process.env.NEWYEAR_GROUP_PRICE) || 3599,
+    strikePrice: 0,
+    showGst: true,
   },
 };
+
+const KEYS = ["solo", "couple", "group"];
+
+// Overlay saved values on the defaults, ignoring blanks so a half-filled save can't empty a card
+const pick = (saved, def) => {
+  const out = { ...def };
+  Object.keys(def).forEach((k) => {
+    const v = saved?.[k];
+    if (v === undefined || v === null) return;
+    if (typeof v === "string" && v.trim() === "" && k !== "tag") return; // tag may be blank on purpose
+    out[k] = v;
+  });
+  return out;
+};
+
+async function loadRates() {
+  const doc = await NewYearRate.findOne({ key: "default" }).lean();
+  const display = pick(doc, DEFAULT_DISPLAY);
+  const passes = {};
+  KEYS.forEach((k) => {
+    const saved = (doc?.passes || []).find((p) => p.key === k);
+    passes[k] = pick(saved, DEFAULT_PASSES[k]);
+  });
+  return { display, passes };
+}
+
+// Everything the checkout, pricing and the public page need, in one object.
+async function getCatalogue() {
+  const { display, passes } = await loadRates();
+  const tickets = {};
+  KEYS.forEach((k) => {
+    const p = passes[k];
+    tickets[k] = {
+      cardTitle: p.cardTitle,
+      label: p.label,
+      tag: p.tag || "",
+      people: p.people,
+      price: p.price,
+      regularPrice: p.strikePrice > p.price ? p.strikePrice : 0,
+      showGst: p.showGst !== false,
+      perPerson: false,
+      payable: true,
+    };
+  });
+  return {
+    eventName: "Fitness Rave 2027",
+    eventDate: "31 Dec 2026",
+    MAX_GROUP_PEOPLE: 50, // enquiries (the "Submit" button) can still be for bigger crews
+    tickets,
+    display,
+  };
+}
+
+module.exports = { getCatalogue, loadRates, DEFAULT_DISPLAY, DEFAULT_PASSES, KEYS };

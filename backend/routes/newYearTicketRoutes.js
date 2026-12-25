@@ -14,6 +14,8 @@ router.post("/webhook", c.razorpayWebhook); // signature-verified inside
 
 // Admin
 router.get("/", protect, authorize("admin"), c.listTickets);
+router.get("/rates", protect, authorize("admin"), c.getRates);
+router.put("/rates", protect, authorize("admin"), c.updateRates); // must stay above PUT /:id
 router.post("/checkin", protect, authorize("admin"), c.checkIn);
 router.post("/:id/resend", protect, authorize("admin"), c.resendTicket);
 router.put("/:id", protect, authorize("admin"), c.updateTicket);

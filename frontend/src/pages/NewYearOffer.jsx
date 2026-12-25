@@ -4,15 +4,14 @@ import { ArrowRight } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import FestivalNavbar from "../Components/FestivalNavbar";
 import NewYearOfferBanner from "../Components/NewYearOfferBanner";
-import TicketRatesCard from "../Components/TicketRatesCard";
+import ChooseYourPass from "../Components/ChooseYourPass";
+import DJShowcase from "../Components/DJShowcase";
 import BringYourPeople from "../Components/BringYourPeople";
 import HowNightRuns from "../Components/HowNightRuns";
-import RaveMenu from "../Components/RaveMenu";
 import FireworksIntro from "../Components/FireworksIntro";
 import PickYourTicket from "../Components/PickYourTicket";
 import GoodToKnow from "../Components/GoodToKnow";
-import closingBanner from "../assets/newyear/closing-banner.png";
-import closingBannerMobile from "../assets/newyear/closing-banner-mobile.png";
+import FollowUs from "../Components/FollowUs";
 
 const BASE_URL = "https://membership.boxandcross.com";
 const SEO_TITLE = "New Year Offer & Exclusive Plans | Box & Cross";
@@ -72,7 +71,10 @@ const NewYearOffer = () => {
       <NewYearOfferBanner />
 
       {/* Ticket rates */}
-      <TicketRatesCard />
+      <ChooseYourPass />
+
+      {/* Headline DJ */}
+      <DJShowcase />
 
       {/* Who can come */}
       <BringYourPeople />
@@ -80,8 +82,7 @@ const NewYearOffer = () => {
       {/* Event schedule */}
       <HowNightRuns />
 
-      {/* Food & drinks menu */}
-      <RaveMenu />
+      {/* Food & drinks menu — hidden for now. To show it again: import RaveMenu from "../Components/RaveMenu" and render <RaveMenu /> here */}
 
       {/* Tickets + Razorpay payment */}
       <PickYourTicket />
@@ -89,18 +90,8 @@ const NewYearOffer = () => {
       {/* FAQ */}
       <GoodToKnow />
 
-      {/* Closing banner */}
-      <section className="w-full bg-black border-t border-white/10">
-        <picture>
-          <source media="(max-width: 767px)" srcSet={closingBannerMobile} />
-          <img
-            src={closingBanner}
-            alt="Fitness Rave 2027 — Last night of 2026. First beat of 2027. 31 Dec 2026, Box & Cross Performance Arena, Lawspet, Pondicherry."
-            loading="lazy"
-            className="block w-full h-auto"
-          />
-        </picture>
-      </section>
+      {/* Final section: follow us */}
+      <FollowUs />
 
       {/* Fixed bottom "Book tickets" bar */}
       {createPortal(

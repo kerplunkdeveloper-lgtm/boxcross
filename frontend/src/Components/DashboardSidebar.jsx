@@ -5,6 +5,7 @@ import {
   Calendar,
   Users,
   CreditCard,
+  IndianRupee,
   DollarSign,
   Crown,
   Sparkles,
@@ -562,6 +563,11 @@ const DashboardSidebar = ({
                     name: "NewYear Party Payments",
                     path: "/dashboard/newyear-offer/party-payments",
                     icon: CreditCard,
+                  },
+                  {
+                    name: "NewYear Rates",
+                    path: "/dashboard/newyear-offer/rates",
+                    icon: IndianRupee,
                   },
                 ],
               })}

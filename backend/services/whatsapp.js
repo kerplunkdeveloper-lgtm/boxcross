@@ -38,7 +38,7 @@ async function sendNewYearTicket(ticket, event) {
   }
   const to = toE164(ticket.phone);
   const link = ticketLink(ticket.ticketCode);
-  const ticketText = `${cap(ticket.ticketType)} · ${ticket.people} ${ticket.people > 1 ? "people" : "person"}`;
+  const ticketText = `${event.tickets?.[ticket.ticketType]?.label || cap(ticket.ticketType)} · ${ticket.people} ${ticket.people > 1 ? "people" : "person"}`;
   const eventText = `${event.eventName} · ${event.eventDate}`;
 
   const template = process.env.WHATSAPP_NEWYEAR_TEMPLATE;
