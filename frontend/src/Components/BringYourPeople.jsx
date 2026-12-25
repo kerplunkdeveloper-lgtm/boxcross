@@ -1,32 +1,42 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { Heart, Users, User } from "lucide-react";
+import { Heart, Users, User, ArrowRight } from "lucide-react";
 import couplesImg from "../assets/newyear/couples.png";
 import friendsImg from "../assets/newyear/friends.png";
 import soloImg from "../assets/newyear/solo.png";
 
 const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
 
+const BEAM =
+  "conic-gradient(from 0deg, transparent 0deg, transparent 220deg, #ccf141 310deg, #ffffff 345deg, #ccf141 360deg)";
+
+// `pass` = ticket type pre-selected in the booking form below
 const GROUPS = [
   {
     title: "Couples",
     text: "Play the games together, eat, dance and count down side by side.",
     image: couplesImg,
     icon: Heart,
+    pass: "couple",
   },
   {
     title: "Friend Groups",
     text: "Form a crew, take on the carnival, cheer the fights and own the dance floor.",
     image: friendsImg,
     icon: Users,
+    pass: "group",
   },
   {
     title: "Stag",
     text: "Come alone. Tribe Wars puts you in a team the moment you walk in.",
     image: soloImg,
     icon: User,
+    pass: "solo",
   },
 ];
+
+// Same event the "Choose your pass" cards use: selects the ticket and smooth-scrolls to the form
+const bookPass = (type) => window.dispatchEvent(new CustomEvent("ny:select-ticket", { detail: { type } }));
 
 const BringYourPeople = () => (
   <section className="relative w-full overflow-hidden bg-black text-white border-t border-white/10 py-14 sm:py-20 lg:py-24">
@@ -88,6 +98,27 @@ const BringYourPeople = () => (
                   <span className="absolute bottom-3 left-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#ccf141] text-black shadow-[0_0_18px_rgba(204,241,65,0.6)]">
                     <Icon className="h-5 w-5" />
                   </span>
+
+                  {/* Book now: spinning neon border, picks this pass and glides to the booking form */}
+                  <button
+                    type="button"
+                    onClick={() => bookPass(g.pass)}
+                    aria-label={`Book now: ${g.title}`}
+                    className="group/btn absolute bottom-3 right-3 cursor-pointer overflow-hidden rounded-full p-[2px] shadow-[0_0_18px_rgba(204,241,65,0.45)] transition-transform duration-300 hover:scale-105 active:scale-95"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-[-200%] animate-[spin_2.6s_linear_infinite] motion-reduce:animate-none"
+                      style={{ background: BEAM }}
+                    />
+                    <span
+                      className="relative flex items-center gap-1.5 rounded-full bg-black px-4 py-2 text-xs font-black uppercase tracking-widest text-[#ccf141] transition-colors duration-300 group-hover/btn:bg-[#ccf141] group-hover/btn:text-black sm:text-[13px]"
+                      style={headingFont}
+                    >
+                      Book now
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover/btn:translate-x-0.5" />
+                    </span>
+                  </button>
                 </div>
               </div>
 

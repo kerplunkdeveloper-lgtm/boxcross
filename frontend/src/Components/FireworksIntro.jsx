@@ -115,11 +115,12 @@ const createSound = () => {
 
 /**
  * Rocket + cracker show that plays when the page opens, with sound.
- * Browsers keep audio locked until the visitor taps/clicks once, so the
- * visuals start immediately and the sound switches on at the first tap
+ * Nothing plays until `start` is true (the page preloader is done), so the
+ * blasts and their sound come after loading. Browsers keep audio locked until
+ * the visitor taps/clicks once, so the sound switches on at the first tap
  * (or via the sound button). Never blocks clicks; removes itself when over.
  */
-const FireworksIntro = () => {
+const FireworksIntro = ({ start: go = true }) => {
   const canvasRef = useRef(null);
   const soundRef = useRef(null);
   const mutedRef = useRef(false);
@@ -158,10 +159,12 @@ const FireworksIntro = () => {
 
   // ── visuals ──
   useEffect(() => {
+    if (!go) return undefined; // wait for the preloader to finish
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       setDone(true);
       return undefined;
     }
+    soundRef.current?.resume(); // works straight away if the visitor already tapped during loading
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
     const small = window.innerWidth < 640;
@@ -314,12 +317,13 @@ const FireworksIntro = () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
     };
-  }, []);
+  }, [go]);
 
   if (done) return null;
   return (
     <>
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[9980]" />
+      {go && (
       <button
         type="button"
         onClick={() => {
@@ -336,6 +340,7 @@ const FireworksIntro = () => {
         {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         {locked && !muted ? "Tap for sound" : muted ? "Sound off" : "Sound on"}
       </button>
+      )}
     </>
   );
 };

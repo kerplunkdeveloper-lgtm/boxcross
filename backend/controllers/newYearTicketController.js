@@ -14,6 +14,15 @@ const safe = (fn) => (req, res) =>
     if (!res.headersSent) res.status(500).json({ success: false, message: "Server error" });
   });
 
+// Free text that may be shown publicly: letters, spaces and . ' - only
+const cleanWord = (v, max) =>
+  String(v ?? "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/[^\p{L}\p{M}\s.'-]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
 const phoneOk = (p) => /^[6-9]\d{9}$/.test(String(p || "").trim());
 const emailOk = (e) => !e || /\S+@\S+\.\S+/.test(String(e).trim());
 
@@ -87,7 +96,7 @@ async function deliverWhatsApp(ticket, force = false) {
 
 // @route GET /api/newyear-tickets/config   (public)
 exports.getConfig = safe(async (req, res) => {
-  const c = await cfg.getCatalogue();
+  const [c, availability] = await Promise.all([cfg.getCatalogue(), cfg.getAvailability()]);
   res.set("Cache-Control", "no-store"); // rates must always be fresh
   res.json({
     success: true,
@@ -97,8 +106,41 @@ exports.getConfig = safe(async (req, res) => {
       maxGroupPeople: c.MAX_GROUP_PEOPLE,
       tickets: c.tickets,
       display: c.display,
+      availability,
     },
   });
+});
+
+// @route GET /api/newyear-tickets/recent   (public)
+// REAL paid bookings only, for the "just booked" pop-up. Exposes first name, city, pass, price
+// and time, nothing else, and only for customers who agreed (publicNotice).
+const RECENT_DAYS = 7;
+exports.getRecent = safe(async (req, res) => {
+  const since = new Date(Date.now() - RECENT_DAYS * 24 * 3600 * 1000);
+  const rows = await NewYearTicket.find({
+    paymentStatus: "success",
+    publicNotice: true,
+    paidAt: { $gte: since },
+  })
+    .sort({ paidAt: -1 })
+    .limit(12)
+    .select("name city ticketType amount paidAt");
+  const { tickets } = await cfg.getCatalogue();
+  const data = rows
+    .map((t) => {
+      const firstName = cleanWord(String(t.name).split(/\s+/)[0], 14);
+      if (firstName.length < 2) return null; // skip initials / junk
+      return {
+        firstName: firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase(),
+        city: cleanWord(t.city, 30),
+        pass: tickets[t.ticketType]?.cardTitle || t.ticketType,
+        amount: t.amount,
+        paidAt: t.paidAt,
+      };
+    })
+    .filter(Boolean);
+  res.set("Cache-Control", "public, max-age=30");
+  res.json({ success: true, data });
 });
 
 // @route POST /api/newyear-tickets/order   (public)
@@ -137,6 +179,8 @@ exports.createOrder = async (req, res) => {
       name: String(name).trim(),
       phone: String(phone).trim(),
       email: String(email || "").trim(),
+      city: cleanWord(req.body.city, 40),
+      publicNotice: true, // the consent line on the form tells the customer their first name may be shown
       ticketType,
       people: priced.people,
       amount: priced.amount,
@@ -392,6 +436,7 @@ exports.checkIn = async (req, res) => {
 exports.updateTicket = safe(async (req, res) => {
   const allowed = {};
   if (typeof req.body.notes === "string") allowed.notes = req.body.notes;
+  if (typeof req.body.publicNotice === "boolean") allowed.publicNotice = req.body.publicNotice; // hide/show in the pop-up
   if (["enquiry", "pending", "success", "failed"].includes(req.body.paymentStatus)) {
     allowed.paymentStatus = req.body.paymentStatus;
   }
@@ -435,8 +480,9 @@ exports.resendTicket = safe(async (req, res) => {
 
 // @route GET /api/newyear-tickets/rates   (admin)
 exports.getRates = safe(async (req, res) => {
-  const { display, passes } = await cfg.loadRates();
-  res.json({ success: true, data: { display, passes: cfg.KEYS.map((key) => ({ key, ...passes[key] })) } });
+  const { display, passes, fill } = await cfg.loadRates();
+  const sold = await cfg.countSold();
+  res.json({ success: true, data: { display, fill, sold, passes: cfg.KEYS.map((key) => ({ key, ...passes[key] })) } });
 });
 
 const str = (v, max) => String(v ?? "").trim().slice(0, max);
@@ -445,8 +491,15 @@ const whole = (v) => Math.round(Number(v));
 // @route PUT /api/newyear-tickets/rates   (admin)
 // Only changes what customers are charged from now on; existing bookings keep their amount.
 exports.updateRates = safe(async (req, res) => {
-  const { display = {}, passes = [] } = req.body || {};
+  const { display = {}, passes = [], fill = {} } = req.body || {};
   const bad = (message) => res.status(400).json({ success: false, message });
+
+  const capacity = fill.capacity === "" || fill.capacity == null ? 0 : whole(fill.capacity);
+  const fastFillingPercent = fill.fastFillingPercent === "" || fill.fastFillingPercent == null ? 50 : whole(fill.fastFillingPercent);
+  if (!Number.isFinite(capacity) || capacity < 0 || capacity > 100000) return bad("Total spots must be 0 (off) or a number up to 1,00,000");
+  if (!Number.isFinite(fastFillingPercent) || fastFillingPercent < 1 || fastFillingPercent > 100) {
+    return bad('"Show Fast filling from" must be between 1% and 100%');
+  }
 
   const cleanPasses = [];
   for (const key of cfg.KEYS) {
@@ -470,13 +523,15 @@ exports.updateRates = safe(async (req, res) => {
     perkLine2: str(display.perkLine2, 60),
     pillText: str(display.pillText, 60),
     gstLabel: str(display.gstLabel, 15) || cfg.DEFAULT_DISPLAY.gstLabel,
+    capacity,
+    fastFillingPercent,
     passes: cleanPasses,
   };
   await NewYearRate.findOneAndUpdate({ key: "default" }, { $set: set }, { upsert: true, new: true, setDefaultsOnInsert: true });
-  const { display: d, passes: ps } = await cfg.loadRates();
+  const { display: d, passes: ps, fill: f } = await cfg.loadRates();
   res.json({
     success: true,
     message: "Rates saved",
-    data: { display: d, passes: cfg.KEYS.map((key) => ({ key, ...ps[key] })) },
+    data: { display: d, fill: f, sold: await cfg.countSold(), passes: cfg.KEYS.map((key) => ({ key, ...ps[key] })) },
   });
 });

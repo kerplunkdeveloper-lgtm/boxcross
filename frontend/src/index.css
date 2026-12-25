@@ -1130,3 +1130,21 @@ iframe#rzpAffordabilityMainFrame,
 .razorpay-affordability-widget button:hover {
   opacity: 0.85;
 }
+/* New Year booking form: stop the browser's autofill from painting inputs white / light blue */
+.ny-input:-webkit-autofill,
+.ny-input:-webkit-autofill:hover,
+.ny-input:-webkit-autofill:focus,
+.ny-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #000 inset !important;
+  box-shadow: 0 0 0 1000px #000 inset !important;
+  -webkit-text-fill-color: #fff !important;
+  caret-color: #fff;
+  border-radius: 0.75rem;
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
+.ny-input:autofill {
+  box-shadow: 0 0 0 1000px #000 inset !important;
+  -webkit-text-fill-color: #fff !important;
+  background-color: #000 !important;
+  color: #fff !important;
+}

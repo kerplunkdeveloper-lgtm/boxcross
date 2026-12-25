@@ -5,6 +5,9 @@ const newYearTicketSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     phone: { type: String, required: true, trim: true },
     email: { type: String, trim: true, default: "" },
+    city: { type: String, trim: true, default: "", maxlength: 40 }, // optional, shown in the live-booking pop-up
+    // customer agreed that their first name / city may show in the public "just booked" pop-up
+    publicNotice: { type: Boolean, default: false },
 
     ticketType: { type: String, enum: ["solo", "couple", "group"], required: true },
     people: { type: Number, required: true, min: 1 },

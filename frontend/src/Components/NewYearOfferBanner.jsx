@@ -3,7 +3,14 @@ import { ChevronLeft, ChevronRight, Volume2, VolumeX, Clock } from "lucide-react
 import { motion, AnimatePresence } from "framer-motion";
 import { getActiveNewYearBanners } from "../api/api";
 
-const NewYearOfferBanner = () => {
+// onReady fires once: when the first banner image/video has loaded (or failed), or there's nothing to load
+const NewYearOfferBanner = ({ onReady }) => {
+  const readyRef = useRef(false);
+  const markReady = () => {
+    if (readyRef.current) return;
+    readyRef.current = true;
+    onReady?.();
+  };
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -78,6 +85,12 @@ const NewYearOfferBanner = () => {
   }, []);
 
   const displayBanners = banners;
+
+  // banners finished loading and there are none → nothing to wait for
+  useEffect(() => {
+    if (!loading && displayBanners.length === 0) markReady();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, displayBanners.length]);
 
   const stopAutoplay = () => {
     if (autoPlayRef.current) {
@@ -190,11 +203,19 @@ const NewYearOfferBanner = () => {
                 loop
                 muted={isMuted}
                 playsInline
+                onLoadedData={markReady}
+                onError={markReady}
                 className="w-full h-auto block md:h-[100svh] md:min-h-[560px] md:max-h-[920px] md:object-cover md:object-center"
               />
             ) : (
               <img
                 src={activeMediaUrl}
+                ref={(el) => {
+                  // already cached by the time React attached onLoad
+                  if (el && el.complete && el.naturalWidth > 0) markReady();
+                }}
+                onLoad={markReady}
+                onError={markReady}
                 alt={currentBanner.title || "New Year Offer"}
                 className="w-full h-auto block md:h-[100svh] md:min-h-[560px] md:max-h-[920px] md:object-cover md:object-center"
               />

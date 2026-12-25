@@ -250,13 +250,13 @@ async function runPrerender() {
     },
     {
       path: 'newyear-offer',
-      title: 'New Year Fitness Rave 2027 | 31 Dec 2026 | Box & Cross',
-      description: "A guilt-free New Year's Eve party. No alcohol. All the energy. Fitness Rave 2027 on 31 December 2026 at Box & Cross Performance Arena, Lawspet, Pondicherry. 18+. Book your tickets.",
-      image: 'https://membership.boxandcross.com/og-newyear.jpg',
+      title: 'New Year Fitness Rave 2027 | Box & Cross Pondicherry',
+      description: 'Celebrate New Year’s Eve in Pondicherry at Box & Cross on 31 Dec 2026, 8 PM. Fitness challenges, DJ takeover, community games and alcohol-free fun. Book now!',
+      image: 'https://membership.boxandcross.com/og-newyear-v2.jpg',
       imageType: 'image/jpeg',
-      imageWidth: '1130',
-      imageHeight: '1570',
-      imageAlt: 'New Year Fitness Rave 2027 at Box & Cross Performance Arena, 31 December 2026. No alcohol. All the energy.',
+      imageWidth: '1280',
+      imageHeight: '1600',
+      imageAlt: 'New Year Fitness Rave 2027 at Box & Cross Performance Arena, Pondicherry. 31 December 2026, 8 PM onwards. Stag ₹999, Couple ₹1,599, Group of 5 ₹3,599 + GST.',
       url: 'https://membership.boxandcross.com/newyear-offer'
     },
     {

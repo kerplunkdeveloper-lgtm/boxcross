@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView } from "framer-motion";
 import { User } from "lucide-react";
 import useNewYearConfig from "../hooks/useNewYearConfig";
+import FillingBadge from "./FillingBadge";
 
 const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
 const inr = (n) => Number(n).toLocaleString("en-IN");
@@ -186,6 +187,7 @@ const ChooseYourPass = () => {
           {headFirst} {headLast && <span className="text-[#ccf141]">{headLast}</span>}
         </motion.h2>
         <p className="mt-2 text-center text-xs text-white/55 sm:text-sm">Tap a pass to book it</p>
+        <FillingBadge availability={live?.availability} className="mt-4" />
 
         <div className="mt-6 grid grid-cols-1 gap-3.5 sm:mt-10 sm:grid-cols-3 sm:gap-5">
           {passes.map((p, i) => (

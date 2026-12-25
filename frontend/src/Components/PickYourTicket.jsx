@@ -10,6 +10,7 @@ import {
   User,
   Phone,
   Mail,
+  MapPin,
   ArrowRight,
   ArrowLeft,
   Pencil,
@@ -25,6 +26,7 @@ import {
 } from "../api/api";
 import TicketQR from "./TicketQR";
 import useNewYearConfig, { refreshNewYearConfig } from "../hooks/useNewYearConfig";
+import FillingBadge from "./FillingBadge";
 
 const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -82,7 +84,7 @@ const Field = ({ id, label, optional, icon: Icon, error, ok, prefix, ...inputPro
         id={id}
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-err` : undefined}
-        className="min-w-0 flex-1 bg-transparent px-3 py-3 text-base text-white placeholder lg:py-2.5 lg:text-[15px]:text-white/35 focus:outline-none"
+        className="ny-input min-w-0 flex-1 bg-transparent px-3 py-3 text-base text-white placeholder:text-white/35 focus:outline-none lg:py-2.5 lg:text-[15px]"
         {...inputProps}
       />
       {ok && !error && <CheckCircle2 className="mr-3.5 h-5 w-5 shrink-0 text-[#ccf141]" aria-hidden="true" />}
@@ -170,7 +172,7 @@ const PickYourTicket = () => {
   const live = useNewYearConfig();
   const cfg = useMemo(() => (live ? { ...FALLBACK, ...live } : FALLBACK), [live]);
   const [type, setType] = useState("couple");
-  const [form, setForm] = useState({ name: "", phone: "", email: "", consent: false });
+  const [form, setForm] = useState({ name: "", phone: "", email: "", city: "", consent: false });
   const [touched, setTouched] = useState({});
   const [step, setStep] = useState(1); // 1 details → 2 review & pay
   const [dir, setDir] = useState(1);
@@ -285,6 +287,7 @@ const PickYourTicket = () => {
         name: form.name.trim(),
         phone: form.phone.trim(),
         email: form.email.trim(),
+        city: form.city.trim(),
         ticketType: type,
         people: count,
         consent: form.consent,
@@ -416,6 +419,7 @@ const PickYourTicket = () => {
             <span className="text-[#ccf141]">ticket.</span>
           </h2>
           <p className="mt-2 text-sm text-white/60 sm:hidden">Full night access · 18+ only</p>
+          {live?.availability?.fastFilling && <FillingBadge availability={live.availability} className="mx-0 mt-4" />}
           <p className="mt-3 hidden max-w-md text-sm text-white/65 sm:block lg:mt-4 lg:max-w-xs lg:text-[13px] lg:leading-relaxed">
             Every ticket includes the full night: carnival, games, boxing showcases, Box &amp; Beat, DJ, food and mocktails. 18+ only, ID checked at entry.
           </p>
@@ -593,6 +597,18 @@ const PickYourTicket = () => {
                       error={showErr("email")}
                       ok={!!form.email.trim() && !errors.email}
                       autoComplete="email"
+                      enterKeyHint="next"
+                    />
+                    <Field
+                      id="ny-city"
+                      label="City"
+                      optional
+                      icon={MapPin}
+                      placeholder="Your city (optional)"
+                      maxLength={40}
+                      value={form.city}
+                      onChange={set("city")}
+                      autoComplete="address-level2"
                       enterKeyHint="done"
                     />
 
@@ -600,7 +616,9 @@ const PickYourTicket = () => {
                       <label className={`flex cursor-pointer items-center gap-3 px-1 text-xs transition sm:text-[13px] ${showErr("consent") ? "text-red-300" : ""}`}>
                         <input id="ny-consent" type="checkbox" checked={form.consent} onChange={set("consent")} onBlur={touch("consent")}
                           className="h-4 w-4 shrink-0 accent-[#ccf141]" />
-                        <span className="text-white/65">I'm 18+ and agree to be contacted about this booking</span>
+                        <span className="text-white/65">
+                          I'm 18+ and agree to be contacted about this booking. My first name and city may appear in the live "just booked" pop-up.
+                        </span>
                       </label>
                       {showErr("consent") && <p role="alert" className="mt-1.5 text-xs font-medium text-red-400">{errors.consent}</p>}
                     </div>

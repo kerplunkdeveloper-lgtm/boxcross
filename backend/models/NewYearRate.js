@@ -25,6 +25,10 @@ const newYearRateSchema = new mongoose.Schema(
     perkLine2: { type: String, trim: true, maxlength: 60 },
     pillText: { type: String, trim: true, maxlength: 60 },
     gstLabel: { type: String, trim: true, maxlength: 15 },
+    // "Fast filling" badge: total spots (people) for the night and the % at which the badge turns on.
+    // capacity 0 = badge off. This is only used for the badge, it does not stop sales.
+    capacity: { type: Number, min: 0, default: 0 },
+    fastFillingPercent: { type: Number, min: 1, max: 100, default: 50 },
     passes: [passSchema],
   },
   { timestamps: true }

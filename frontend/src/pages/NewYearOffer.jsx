@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight } from "lucide-react";
 import { Helmet } from "react-helmet-async";
@@ -9,17 +9,29 @@ import DJShowcase from "../Components/DJShowcase";
 import BringYourPeople from "../Components/BringYourPeople";
 import EventLineup from "../Components/EventLineup";
 import FireworksIntro from "../Components/FireworksIntro";
+import NewYearPreloader from "../Components/NewYearPreloader";
+import LiveBookingToast from "../Components/LiveBookingToast";
 import PickYourTicket from "../Components/PickYourTicket";
 import GoodToKnow from "../Components/GoodToKnow";
 import FollowUs from "../Components/FollowUs";
 
 const BASE_URL = "https://membership.boxandcross.com";
-const SEO_TITLE = "New Year Fitness Rave 2027 | 31 Dec 2026 | Box & Cross";
+const SEO_TITLE = "New Year Fitness Rave 2027 | Box & Cross Pondicherry";
 const SEO_DESC =
-  "A guilt-free New Year's Eve party. No alcohol. All the energy. Fitness Rave 2027 on 31 December 2026 at Box & Cross Performance Arena, Lawspet, Pondicherry. 18+. Book your tickets.";
-const OG_IMAGE = `${BASE_URL}/og-newyear.jpg`;
+  "Celebrate New Year’s Eve in Pondicherry at Box & Cross on 31 Dec 2026, 8 PM. Fitness challenges, DJ takeover, community games and alcohol-free fun. Book now!";
+// new file name (not og-newyear.jpg) so WhatsApp / Facebook don't keep showing the old cached poster
+const OG_IMAGE = `${BASE_URL}/og-newyear-v2.jpg`;
+
+const PRELOAD_MAX_MS = 8000; // never keep a visitor on the loader longer than this (slow network / failed image)
 
 const NewYearOffer = () => {
+  const [bannerReady, setBannerReady] = useState(false);
+  const markBannerReady = useCallback(() => setBannerReady(true), []);
+  useEffect(() => {
+    const t = setTimeout(markBannerReady, PRELOAD_MAX_MS);
+    return () => clearTimeout(t);
+  }, [markBannerReady]);
+
   // hide the bar while the ticket section itself is on screen
   const [ticketsInView, setTicketsInView] = useState(false);
   useEffect(() => {
@@ -49,9 +61,9 @@ const NewYearOffer = () => {
         <meta property="og:image" content={OG_IMAGE} />
         <meta property="og:image:secure_url" content={OG_IMAGE} />
         <meta property="og:image:type" content="image/jpeg" />
-        <meta property="og:image:width" content="1130" />
-        <meta property="og:image:height" content="1570" />
-        <meta property="og:image:alt" content="New Year Fitness Rave 2027 at Box & Cross Performance Arena, 31 December 2026. No alcohol. All the energy." />
+        <meta property="og:image:width" content="1280" />
+        <meta property="og:image:height" content="1600" />
+        <meta property="og:image:alt" content="New Year Fitness Rave 2027 at Box & Cross Performance Arena, Pondicherry. 31 December 2026, 8 PM onwards. Stag ₹999, Couple ₹1,599, Group of 5 ₹3,599 + GST." />
 
         {/* Twitter Card */}
         <meta name="twitter:card" content="summary_large_image" />
@@ -60,14 +72,20 @@ const NewYearOffer = () => {
         <meta name="twitter:image" content={OG_IMAGE} />
       </Helmet>
 
-      {/* Rocket + cracker effect on page open */}
-      <FireworksIntro />
+      {/* Loader stays until the banner image is in */}
+      <NewYearPreloader ready={bannerReady} />
+
+      {/* Rocket + cracker show (with sound) starts only once the preloader is done */}
+      <FireworksIntro start={bannerReady} />
+
+      {/* Real "just booked" pop-ups (hidden while the visitor is in the booking form) */}
+      <LiveBookingToast paused={ticketsInView} />
 
       {/* Same transparent navbar as the festival sales page */}
       <FestivalNavbar />
 
       {/* Dynamic New Year Offer Banner Section */}
-      <NewYearOfferBanner />
+      <NewYearOfferBanner onReady={markBannerReady} />
 
       {/* Ticket rates */}
       <ChooseYourPass />
@@ -102,7 +120,7 @@ const NewYearOffer = () => {
         >
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-4">
             <div className="min-w-0 uppercase leading-tight">
-              <p className="truncate text-[11px] sm:text-sm tracking-[0.15em] text-white/70">Fitness Rave 2027 · 31 Dec</p>
+              <p className="truncate text-[11px] sm:text-sm tracking-[0.15em] text-white/70">Fitness Rave 2027 · 31 Dec · 8 PM</p>
               <p className="text-xl sm:text-2xl tracking-wide text-[#d4ff00]">Tickets open</p>
             </div>
             <button

@@ -160,6 +160,36 @@ const DashboardNewYearRates = () => {
         </div>
       </div>
 
+      <div className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
+        <h2 className="text-sm font-black uppercase tracking-widest text-[#ccf141]">"Fast filling" badge</h2>
+        <p className="text-sm text-white/55">
+          Shows automatically on the website once enough tickets are really sold. It counts people on <b>paid</b> tickets,
+          so it can never show before it is true. It only controls the badge; it does not stop sales.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Total spots (people)" hint="Whole night capacity. 0 = badge off.">
+            <input className={inputCls} type="number" min="0" inputMode="numeric" value={data.fill?.capacity ?? 0}
+              onChange={(e) => setData((d) => ({ ...d, fill: { ...d.fill, capacity: e.target.value } }))} />
+          </Field>
+          <Field label="Show badge from (% sold)" hint="e.g. 50 = badge appears once half the spots are sold">
+            <input className={inputCls} type="number" min="1" max="100" inputMode="numeric" value={data.fill?.fastFillingPercent ?? 50}
+              onChange={(e) => setData((d) => ({ ...d, fill: { ...d.fill, fastFillingPercent: e.target.value } }))} />
+          </Field>
+          <div className="rounded-lg border border-white/10 bg-black/40 p-3 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-white/60">Sold right now</p>
+            <p className="mt-1 text-2xl font-black text-white">{data.sold ?? 0} <span className="text-sm font-semibold text-white/50">people</span></p>
+            {Number(data.fill?.capacity) > 0 && (
+              <p className="mt-1 text-xs text-white/55">
+                {Math.min(100, Math.round(((data.sold ?? 0) / Number(data.fill.capacity)) * 100))}% of {data.fill.capacity} ·{" "}
+                {Math.round(((data.sold ?? 0) / Number(data.fill.capacity)) * 100) >= Number(data.fill.fastFillingPercent || 50)
+                  ? "badge is ON"
+                  : "badge is off for now"}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
       <p className="text-xs text-white/45">
         New prices apply to new bookings only. Tickets already paid keep the amount they were charged.
       </p>

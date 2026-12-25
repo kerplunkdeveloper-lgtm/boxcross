@@ -5,6 +5,7 @@
 // The values below are only the DEFAULTS: what admins save in
 // Dashboard → New Year Offer → NewYear Rates (NewYearRate model) overrides them.
 const NewYearRate = require("../models/NewYearRate");
+const NewYearTicket = require("../models/NewYearTicket");
 
 const DEFAULT_DISPLAY = {
   heading: "Choose your pass",
@@ -36,6 +37,8 @@ const DEFAULT_PASSES = {
   },
 };
 
+const DEFAULT_FILL = { capacity: 0, fastFillingPercent: 50 };
+
 const KEYS = ["solo", "couple", "group"];
 
 // Overlay saved values on the defaults, ignoring blanks so a half-filled save can't empty a card
@@ -58,7 +61,31 @@ async function loadRates() {
     const saved = (doc?.passes || []).find((p) => p.key === k);
     passes[k] = pick(saved, DEFAULT_PASSES[k]);
   });
-  return { display, passes };
+  const fill = pick(doc, DEFAULT_FILL);
+  return { display, passes, fill };
+}
+
+// People with a PAID ticket (real sales only)
+async function countSold() {
+  const agg = await NewYearTicket.aggregate([
+    { $match: { paymentStatus: "success" } },
+    { $group: { _id: null, people: { $sum: "$people" } } },
+  ]);
+  return agg[0]?.people || 0;
+}
+
+// Real "how full are we" numbers for the public "Fast filling" badge
+async function getAvailability(fill) {
+  const f = fill || (await loadRates()).fill;
+  if (!f.capacity) return { enabled: false };
+  const sold = await countSold();
+  const percent = Math.min(100, Math.round((sold / f.capacity) * 100));
+  return {
+    enabled: true,
+    percent,
+    left: Math.max(0, f.capacity - sold),
+    fastFilling: percent >= f.fastFillingPercent,
+  };
 }
 
 // Everything the checkout, pricing and the public page need, in one object.
@@ -88,4 +115,4 @@ async function getCatalogue() {
   };
 }
 
-module.exports = { getCatalogue, loadRates, DEFAULT_DISPLAY, DEFAULT_PASSES, KEYS };
+module.exports = { getCatalogue, loadRates, getAvailability, countSold, DEFAULT_DISPLAY, DEFAULT_PASSES, DEFAULT_FILL, KEYS };
