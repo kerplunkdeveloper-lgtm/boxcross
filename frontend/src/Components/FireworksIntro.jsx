@@ -120,13 +120,19 @@ const createSound = () => {
  * the visitor taps/clicks once, so the sound switches on at the first tap
  * (or via the sound button). Never blocks clicks; removes itself when over.
  */
-const FireworksIntro = ({ start: go = true }) => {
+const FireworksIntro = ({ start: go = true, onDone }) => {
   const canvasRef = useRef(null);
   const soundRef = useRef(null);
   const mutedRef = useRef(false);
   const [done, setDone] = useState(false);
   const [locked, setLocked] = useState(true);
   const [muted, setMuted] = useState(false);
+
+  // tell the page when the show is over (other pop-ups wait for this)
+  useEffect(() => {
+    if (done) onDone?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
 
   // ── audio unlock on the first real gesture ──
   useEffect(() => {

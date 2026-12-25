@@ -28,6 +28,8 @@ const PRELOAD_MAX_MS = 8000; // never keep a visitor on the loader longer than t
 const NewYearOffer = () => {
   const [bannerReady, setBannerReady] = useState(false);
   const markBannerReady = useCallback(() => setBannerReady(true), []);
+  const [introDone, setIntroDone] = useState(false);
+  const markIntroDone = useCallback(() => setIntroDone(true), []);
   useEffect(() => {
     const t = setTimeout(markBannerReady, PRELOAD_MAX_MS);
     return () => clearTimeout(t);
@@ -77,10 +79,10 @@ const NewYearOffer = () => {
       <NewYearPreloader ready={bannerReady} />
 
       {/* Rocket + cracker show (with sound) starts only once the preloader is done */}
-      <FireworksIntro start={bannerReady} />
+      <FireworksIntro start={bannerReady} onDone={markIntroDone} />
 
       {/* Real "just booked" pop-ups (hidden while the visitor is in the booking form) */}
-      <LiveBookingToast paused={ticketsInView} />
+      <LiveBookingToast enabled={introDone} paused={ticketsInView} />
 
       {/* Same transparent navbar as the festival sales page */}
       <FestivalNavbar bookTarget="choose-pass" />

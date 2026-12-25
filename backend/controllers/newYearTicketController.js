@@ -172,6 +172,7 @@ exports.getRecent = safe(async (req, res) => {
         firstName: firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase(),
         city: cleanWord(t.city, 30),
         pass: tickets[t.ticketType]?.cardTitle || t.ticketType,
+        type: t.ticketType,
         amount: t.amount,
         paidAt: t.paidAt,
       };
