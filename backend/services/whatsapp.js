@@ -53,7 +53,7 @@ async function sendNewYearTicket(ticket, event) {
           components: [
             {
               type: "body",
-              parameters: [ticket.name, eventText, ticketText, ticket.ticketCode, link].map((text) => ({
+              parameters: [ticket.name, eventText, ticketText, ticket.ticketNo || ticket.ticketCode, link].map((text) => ({
                 type: "text",
                 text: String(text),
               })),
@@ -69,7 +69,7 @@ async function sendNewYearTicket(ticket, event) {
         text: {
           body:
             `🎟️ *${eventText}*\n\nHi ${ticket.name}, you're in!\n` +
-            `Ticket: ${ticketText}\nCode: *${ticket.ticketCode}*\n\n` +
+            `Ticket: ${ticketText}\nTicket no: *${ticket.ticketNo || ticket.ticketCode}*\n\n` +
             `Show this QR at the entry: ${link}\n18+ · ID checked at entry.`,
           preview_url: true,
         },

@@ -28,6 +28,81 @@ const NOTES = [
 ];
 
 // Idle: bars dance on their own. Playing: bars are driven by the real audio (barRefs, updated every frame).
+// Background for the DJ section: gradient base + drifting glow + dot pattern + flowing colour waves.
+// Waves speed up while the music plays.
+const WAVES = [
+  { top: "34%", amp: 46, dur: 16, op: 0.5, delay: 0, fill: 0.10 },
+  { top: "42%", amp: 34, dur: 11, op: 0.4, delay: -4, fill: 0.07 },
+  { top: "50%", amp: 56, dur: 22, op: 0.32, delay: -9, fill: 0.06 },
+  { top: "58%", amp: 28, dur: 8, op: 0.5, delay: -2, fill: 0.08 },
+];
+const wavePath = (amp) => {
+  const a = amp;
+  // two full periods across 1200 units → seamless when shifted by exactly one period (50%)
+  return `M0 100 C150 ${100 - a} 150 ${100 - a} 300 100 S450 ${100 + a} 600 100 S750 ${100 - a} 900 100 S1050 ${100 + a} 1200 100`;
+};
+const WaveBackground = ({ playing }) => (
+  <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+    {/* gradient base */}
+    <div className="absolute inset-0 bg-linear-to-b from-black via-[#0a1304] to-black" />
+    <div
+      className="ny-blob absolute -left-[12%] top-[8%] h-[26rem] w-[26rem] rounded-full bg-[#ccf141]/20 blur-[120px] animate-[ny-drift_14s_ease-in-out_infinite]"
+    />
+    <div
+      className="ny-blob absolute -right-[10%] bottom-[6%] h-[24rem] w-[24rem] rounded-full bg-[#7dffb0]/15 blur-[120px] animate-[ny-drift_18s_ease-in-out_infinite]"
+      style={{ animationDelay: "-6s" }}
+    />
+
+    {/* dot pattern, fading out toward the edges */}
+    <div
+      className="absolute inset-0 opacity-30"
+      style={{
+        backgroundImage: "radial-gradient(rgba(204,241,65,0.55) 1px, transparent 1.4px)",
+        backgroundSize: "22px 22px",
+        WebkitMaskImage: "radial-gradient(ellipse at center, #000 10%, transparent 70%)",
+        maskImage: "radial-gradient(ellipse at center, #000 10%, transparent 70%)",
+      }}
+    />
+
+    {/* flowing colour waves */}
+    <div
+      className="absolute inset-0"
+      style={{
+        WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent)",
+        maskImage: "linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent)",
+      }}
+    >
+      {WAVES.map((w, i) => (
+        <div
+          key={i}
+          className="ny-wave absolute left-0 h-40 w-[200%] animate-[ny-wave-x_linear_infinite] sm:h-52"
+          style={{
+            top: w.top,
+            animationDuration: `${playing ? w.dur * 0.45 : w.dur}s`,
+            animationDelay: `${w.delay}s`,
+          }}
+        >
+          <svg viewBox="0 0 1200 200" preserveAspectRatio="none" className="h-full w-full">
+            <defs>
+              <linearGradient id={`wg${i}`} x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stopColor="#ccf141" />
+                <stop offset="0.5" stopColor="#ffffff" />
+                <stop offset="1" stopColor="#7dffb0" />
+              </linearGradient>
+              <linearGradient id={`wf${i}`} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stopColor="#ccf141" stopOpacity={w.fill} />
+                <stop offset="1" stopColor="#ccf141" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d={`${wavePath(w.amp)} L1200 200 L0 200 Z`} fill={`url(#wf${i})`} />
+            <path d={wavePath(w.amp)} fill="none" stroke={`url(#wg${i})`} strokeWidth="2" strokeOpacity={w.op} vectorEffect="non-scaling-stroke" />
+          </svg>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
 const Equalizer = ({ reduce, playing, barRefs }) => {
   const bars = useMemo(
     () => Array.from({ length: BAR_COUNT }, (_, i) => ({ peak: 0.45 + ((i * 37) % 55) / 100, dur: 0.55 + ((i * 29) % 40) / 50 })),
@@ -177,8 +252,9 @@ const DJShowcase = () => {
     <section
       ref={sectionRef}
       aria-label="DJ Flash"
-      className="relative w-full overflow-hidden border-t border-white/10 bg-black px-5 pb-12 pt-20 text-white sm:pb-16 sm:pt-24"
+      className="relative isolate w-full overflow-hidden border-t border-white/10 bg-black px-5 pb-12 pt-20 text-white sm:pb-16 sm:pt-24"
     >
+      <WaveBackground playing={playing} />
       <MirrorBall reduce={reduce} />
 
       {/* the stage */}

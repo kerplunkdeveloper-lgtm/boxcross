@@ -1,6 +1,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { Heart, Users, User, ArrowRight } from "lucide-react";
+import StarBackground from "./StarBackground";
 import couplesImg from "../assets/newyear/couples.png";
 import friendsImg from "../assets/newyear/friends.png";
 import soloImg from "../assets/newyear/solo.png";
@@ -40,6 +41,7 @@ const bookPass = (type) => window.dispatchEvent(new CustomEvent("ny:select-ticke
 
 const BringYourPeople = () => (
   <section className="relative w-full overflow-hidden bg-black text-white border-t border-white/10 py-14 sm:py-20 lg:py-24">
+    <StarBackground dots={80} sparkles={12} shooting={2} seed={11} />
     <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[40rem] -translate-x-1/2 rounded-full bg-[#ccf141]/[0.07] blur-[130px]" />
 
     <div className="relative mx-auto w-full max-w-[1240px] px-5 sm:px-10">

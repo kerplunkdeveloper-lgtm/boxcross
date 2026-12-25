@@ -1,6 +1,7 @@
 import React from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
+import MarqueeBackground from "./MarqueeBackground";
 
 const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
 const BEAM =
@@ -18,42 +19,13 @@ const InstagramGlyph = ({ className }) => (
   </svg>
 );
 
-// Big outlined words drifting behind the card
-const MarqueeRow = ({ reverse, reduce }) => {
-  const words = Array.from({ length: 8 }, () => "BXC HYBRID TRIBE ✦ ");
-  return (
-    <div className="flex overflow-hidden whitespace-nowrap" aria-hidden="true">
-      <motion.div
-        className="flex shrink-0"
-        animate={reduce ? undefined : { x: reverse ? ["-50%", "0%"] : ["0%", "-50%"] }}
-        transition={{ duration: 38, repeat: Infinity, ease: "linear" }}
-      >
-        {[0, 1].map((k) => (
-          <span
-            key={k}
-            className="shrink-0 pr-6 text-6xl font-black uppercase leading-none text-transparent sm:text-8xl"
-            style={{ ...headingFont, WebkitTextStroke: "1px rgba(204,241,65,0.16)" }}
-          >
-            {words.join("")}
-          </span>
-        ))}
-      </motion.div>
-    </div>
-  );
-};
-
 const FollowUs = () => {
   const reduce = useReducedMotion();
 
   return (
     <section className="relative w-full overflow-hidden border-t border-white/10 bg-black px-5 py-14 sm:py-20">
       {/* drifting background words */}
-      <div className="pointer-events-none absolute inset-0 flex flex-col justify-center gap-4 opacity-90">
-        <MarqueeRow reduce={reduce} />
-        <MarqueeRow reverse reduce={reduce} />
-        <MarqueeRow reduce={reduce} />
-      </div>
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.2),#000_75%)]" />
+      <MarqueeBackground rows={3} />
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ccf141]/12 blur-[110px]" />
 
       <motion.div

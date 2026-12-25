@@ -3,6 +3,7 @@ const Razorpay = require("razorpay");
 const NewYearTicket = require("../models/NewYearTicket");
 const cfg = require("../config/newYearTickets");
 const NewYearRate = require("../models/NewYearRate");
+const Counter = require("../models/Counter");
 
 const MAX_ENQUIRY_PEOPLE = 50;
 const { sendNewYearTicket } = require("../services/whatsapp");
@@ -70,11 +71,48 @@ async function finalizePaid(ticket, paymentId) {
       if (e.code !== 11000) throw e; // code collision → try another code
     }
   }
-  const current = fresh || (await NewYearTicket.findById(ticket._id));
-  // Also repair a ticket that was marked success but has no code yet
-  await deliverWhatsApp(current);
+  // Only the caller that issued the code hands out the next BXC-00N number (no gaps, no duplicates)
+  const settled = await settleTicketNo(ticket._id, !!fresh);
+  await deliverWhatsApp(settled);
   return NewYearTicket.findById(ticket._id);
 }
+
+/* ── Ticket numbers: BXC-001, BXC-002, … ── */
+const formatTicketNo = (n) => `BXC-${String(n).padStart(3, "0")}`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function ensureTicketNo(t) {
+  if (!t || t.ticketNo || t.paymentStatus !== "success" || !t.ticketCode) return t;
+  const c = await Counter.findOneAndUpdate({ _id: "newyear-ticket" }, { $inc: { seq: 1 } }, { upsert: true, new: true });
+  const done = await NewYearTicket.findOneAndUpdate(
+    { _id: t._id, $or: [{ ticketNo: { $exists: false } }, { ticketNo: null }] },
+    { $set: { ticketNo: formatTicketNo(c.seq) } },
+    { new: true }
+  );
+  return done || (await NewYearTicket.findById(t._id));
+}
+
+// winner = the request that just issued the ticket code → allocates the number.
+// The other request (browser verify vs webhook) waits a moment for it instead of taking a second number.
+async function settleTicketNo(id, winner) {
+  let t = await NewYearTicket.findById(id);
+  if (t.ticketNo) return t;
+  if (!winner) {
+    for (let i = 0; i < 8; i++) {
+      await sleep(250);
+      t = await NewYearTicket.findById(id);
+      if (t.ticketNo) return t;
+    }
+  }
+  return ensureTicketNo(t);
+}
+
+// "BXC-001", "bxc001", "1", "001" → ticket number lookup; anything else is the secret QR code
+const parseTicketInput = (raw) => {
+  const s = String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
+  const m = s.match(/^(?:BXC-?)?(\d{1,6})$/);
+  return m ? { ticketNo: formatTicketNo(parseInt(m[1], 10)) } : { ticketCode: s };
+};
 
 // Sends the ticket on WhatsApp at most once at a time. force=true is for the admin "Resend".
 async function deliverWhatsApp(ticket, force = false) {
@@ -236,7 +274,8 @@ exports.verifyPayment = async (req, res) => {
       return res.status(404).json({ success: false, message: "Booking not found" });
     }
     if (ticket.paymentStatus === "success" && ticket.ticketCode) {
-      return res.json({ success: true, data: publicTicket(ticket) }); // idempotent (webhook may have won)
+      // idempotent (webhook may have won); wait for its ticket number if it is still being assigned
+      return res.json({ success: true, data: publicTicket(await settleTicketNo(ticket._id, false)) });
     }
 
     const expected = crypto
@@ -311,7 +350,10 @@ exports.createEnquiry = async (req, res) => {
 function publicTicket(t) {
   return {
     ticketCode: t.ticketCode,
+    ticketNo: t.ticketNo || "",
     name: t.name,
+    phone: t.phone,
+    city: t.city || "",
     ticketType: t.ticketType,
     people: t.people,
     amount: t.amount,
@@ -323,10 +365,20 @@ function publicTicket(t) {
 // @route GET /api/newyear-tickets/ticket/:code   (public)
 exports.getTicketByCode = safe(async (req, res) => {
   const code = String(req.params.code || "").toUpperCase();
-  const t = await NewYearTicket.findOne({ ticketCode: code, paymentStatus: "success" });
+  // lookup is by the SECRET code only (BXC-001 style numbers are guessable and must not open someone's ticket)
+  let t = await NewYearTicket.findOne({ ticketCode: code, paymentStatus: "success" });
   if (!t) return res.status(404).json({ success: false, message: "Ticket not found" });
+  t = await ensureTicketNo(t); // tickets paid before numbering existed get theirs on first view
   const c = await cfg.getCatalogue();
-  res.json({ success: true, data: { ...publicTicket(t), eventName: c.eventName, eventDate: c.eventDate } });
+  res.json({
+    success: true,
+    data: {
+      ...publicTicket(t),
+      ticketLabel: c.tickets[t.ticketType]?.label || t.ticketType,
+      eventName: c.eventName,
+      eventDate: c.eventDate,
+    },
+  });
 });
 
 // @route POST /api/newyear-tickets/webhook   (Razorpay → server)
@@ -389,12 +441,13 @@ exports.listTickets = safe(async (req, res) => {
 // body: { code, count? } — scan a QR / type a code. Admits `count` people (default 1).
 exports.checkIn = async (req, res) => {
   try {
-    const code = String(req.body.code || "").trim().toUpperCase();
+    const lookup = parseTicketInput(req.body.code); // QR scan (secret code) or typed ticket no. (BXC-001 / 1)
     const count = Math.max(1, Math.floor(Number(req.body.count) || 1));
-    if (!code) return res.status(400).json({ success: false, message: "Ticket code is required" });
+    if (!lookup.ticketNo && !lookup.ticketCode) return res.status(400).json({ success: false, message: "Ticket number is required" });
 
-    const t = await NewYearTicket.findOne({ ticketCode: code });
+    let t = await NewYearTicket.findOne(lookup);
     if (!t) return res.status(404).json({ success: false, status: "invalid", message: "Invalid ticket" });
+    t = await ensureTicketNo(t);
     if (t.paymentStatus !== "success") {
       return res.status(400).json({ success: false, status: "unpaid", message: "Payment not completed for this ticket" });
     }
@@ -450,7 +503,7 @@ exports.updateTicket = safe(async (req, res) => {
     }
   }
   await t.save();
-  res.json({ success: true, data: t });
+  res.json({ success: true, data: await ensureTicketNo(t) });
 });
 
 // @route DELETE /api/newyear-tickets/:id   (admin)
@@ -467,6 +520,7 @@ exports.resendTicket = safe(async (req, res) => {
   if (!t || t.paymentStatus !== "success" || !t.ticketCode) {
     return res.status(400).json({ success: false, message: "Only paid tickets can be sent" });
   }
+  await ensureTicketNo(t);
   const r = await deliverWhatsApp(t, true);
   const fresh = await NewYearTicket.findById(t._id);
   res.status(r.ok ? 200 : 502).json({

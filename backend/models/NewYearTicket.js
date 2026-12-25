@@ -24,7 +24,10 @@ const newYearTicketSchema = new mongoose.Schema(
     paidAt: { type: Date },
 
     // What the QR code encodes. Only created once payment succeeds.
+    // (secret, unguessable: goes in the QR and the ticket link)
     ticketCode: { type: String, unique: true, sparse: true },
+    // Human ticket number printed on the ticket, running from BXC-001. Admins can type it to check in.
+    ticketNo: { type: String, unique: true, sparse: true },
 
     // Attendance: one scan admits one person, up to `people`
     checkedInCount: { type: Number, default: 0 },

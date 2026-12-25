@@ -4,7 +4,6 @@ import { toast } from "react-hot-toast";
 import {
   MessageCircle,
   ShieldCheck,
-  Download,
   CheckCircle2,
   Loader2,
   User,
@@ -24,9 +23,10 @@ import {
   markNewYearPaymentFailed,
   createNewYearEnquiry,
 } from "../api/api";
-import TicketQR from "./TicketQR";
+import NewYearTicketCard from "./NewYearTicketCard";
 import useNewYearConfig, { refreshNewYearConfig } from "../hooks/useNewYearConfig";
 import FillingBadge from "./FillingBadge";
+import MarqueeBackground from "./MarqueeBackground";
 
 const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -381,15 +381,6 @@ const PickYourTicket = () => {
     return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
   }, [cfg, t.label, count, form.name]);
 
-  const downloadQR = () => {
-    const canvas = document.querySelector("#ny-ticket-qr canvas");
-    if (!canvas) return;
-    const a = document.createElement("a");
-    a.href = canvas.toDataURL("image/png");
-    a.download = `${ticket.ticketCode}.png`;
-    a.click();
-  };
-
   const cards = ["solo", "couple", "group"];
   // Both lines come from the saved rates (Dashboard → NewYear Rates)
   const subOf = (k) => {
@@ -404,6 +395,8 @@ const PickYourTicket = () => {
 
   return (
     <section id="tickets" className="relative w-full scroll-mt-20 overflow-hidden bg-black text-white border-t border-white/10 py-12 sm:py-14 lg:py-20">
+      {/* same drifting outlined words as the Follow us section */}
+      <MarqueeBackground rows={6} justify="justify-between" vignette={0.35} />
       <div className="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full bg-[#ccf141]/6 blur-[120px]" />
       <div className="relative mx-auto w-full max-w-4xl lg:max-w-5xl px-5 sm:px-8">
         <div className="lg:grid lg:grid-cols-[420px_460px] lg:items-start lg:justify-center lg:gap-24 xl:gap-32">
@@ -482,24 +475,27 @@ const PickYourTicket = () => {
         <div ref={panelRef} className="mx-auto mt-8 w-full max-w-xl scroll-mt-24 lg:mx-0 lg:mt-1 lg:max-w-none">
           <Stepper current={currentStep} />
 
-          <div className="relative mt-6 overflow-hidden rounded-2xl border border-[#ccf141]/40 bg-[#050509] p-4 sm:p-6 lg:p-5">
+          {/* spinning neon border around the whole form panel */}
+          {/* (no border once the ticket is shown: the ticket card has its own) */}
+          <div className={`relative mt-6 overflow-hidden rounded-2xl ${ticket ? "" : "p-[2px] shadow-[0_0_36px_rgba(204,241,65,0.14)]"}`}>
+            {!ticket && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-[-150%] animate-[spin_5s_linear_infinite] motion-reduce:animate-none"
+                style={{ background: "conic-gradient(from 0deg, transparent 0deg, transparent 220deg, #ccf141 310deg, #ffffff 345deg, #ccf141 360deg)" }}
+              />
+            )}
+          <div className={`relative overflow-hidden bg-[#050509] p-4 sm:p-6 lg:p-5 ${ticket ? "rounded-2xl" : "rounded-[14px]"}`}>
             <AnimatePresence mode="wait" custom={dir} initial={false}>
               {ticket ? (
                 <motion.div key="done" variants={slide} custom={dir} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.25 }} className="text-center">
                   <CheckCircle2 className="mx-auto h-10 w-10 text-[#ccf141]" />
                   <h3 className="mt-3 text-3xl font-black uppercase text-[#ccf141]" style={headingFont}>You're in!</h3>
-                  <p className="mt-1 text-sm text-white/70">
-                    {ticket.name} · {cfg.tickets[ticket.ticketType]?.label} · {ticket.people} {ticket.people > 1 ? "people" : "person"}
-                  </p>
-                  <div id="ny-ticket-qr" className="mx-auto mt-5 w-fit rounded-2xl bg-white p-2">
-                    <TicketQR value={ticket.ticketCode} size={200} />
-                  </div>
-                  <p className="mt-3 text-lg font-black tracking-widest text-white" style={headingFont}>{ticket.ticketCode}</p>
-                  <p className="mt-1 text-xs text-white/55">Show this QR at the entry. Save a screenshot — it's your ticket.</p>
-                  <button type="button" onClick={downloadQR}
-                    className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#ccf141]/60 px-4 py-2.5 text-sm font-bold uppercase text-[#ccf141] hover:bg-[#ccf141] hover:text-black transition">
-                    <Download className="h-4 w-4" /> Download QR
-                  </button>
+                  <p className="mt-1 mb-5 text-sm text-white/70">Your ticket is ready. Save it or take a screenshot to show at the entry.</p>
+                  <NewYearTicketCard
+                    ticket={{ ...ticket, ticketLabel: cfg.tickets[ticket.ticketType]?.label }}
+                    notch="#050509"
+                  />
                 </motion.div>
               ) : step === 1 ? (
                 <motion.form
@@ -748,6 +744,7 @@ const PickYourTicket = () => {
                 </motion.div>
               )}
             </AnimatePresence>
+          </div>
           </div>
         </div>
         </div>

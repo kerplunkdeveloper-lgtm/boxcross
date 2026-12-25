@@ -37,7 +37,7 @@ const DEFAULT_PASSES = {
   },
 };
 
-const DEFAULT_FILL = { capacity: 0, fastFillingPercent: 50 };
+const DEFAULT_FILL = { capacity: 150, fastFillingPercent: 50 }; // 150 spots (people) for the night
 
 const KEYS = ["solo", "couple", "group"];
 
@@ -77,11 +77,12 @@ async function countSold() {
 // Real "how full are we" numbers for the public "Fast filling" badge
 async function getAvailability(fill) {
   const f = fill || (await loadRates()).fill;
-  if (!f.capacity) return { enabled: false };
+  if (!f.capacity) return { enabled: false, capacity: 0 };
   const sold = await countSold();
   const percent = Math.min(100, Math.round((sold / f.capacity) * 100));
   return {
     enabled: true,
+    capacity: f.capacity,
     percent,
     left: Math.max(0, f.capacity - sold),
     fastFilling: percent >= f.fastFillingPercent,

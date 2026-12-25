@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Phone } from "lucide-react";
+import { Phone, Ticket } from "lucide-react";
 import { Link } from "react-router-dom";
 import logo from "../assets/images/logo-new.png";
 
 const PHONE_DISPLAY = "+91 89255 56800";
 const PHONE_LINK = "tel:+918925556800";
 
-const FestivalNavbar = () => {
+// Default button = call us. Pass `bookTarget` (an element id) to show "Book ticket", which scrolls to that section.
+const FestivalNavbar = ({ bookTarget }) => {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -30,6 +31,22 @@ const FestivalNavbar = () => {
         />
       </Link>
 
+      {bookTarget ? (
+        <button
+          type="button"
+          onClick={() => document.getElementById(bookTarget)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          className="group flex cursor-pointer items-center gap-2 rounded-full bg-[#ccf141] px-4 py-2.5 md:px-5 md:py-3 text-black shadow-[0_6px_20px_rgba(204,241,65,0.25)] hover:bg-white transition-colors"
+          aria-label="Book ticket: go to Choose your pass"
+        >
+          <Ticket size={16} className="shrink-0" />
+          <span
+            className="text-xs md:text-sm font-black uppercase tracking-wide"
+            style={{ fontFamily: '"BrutalTypeBold", sans-serif' }}
+          >
+            Book ticket
+          </span>
+        </button>
+      ) : (
       <a
         href={PHONE_LINK}
         className="group flex items-center gap-2 rounded-full bg-[#ccf141] px-4 py-2.5 md:px-5 md:py-3 text-black shadow-[0_6px_20px_rgba(204,241,65,0.25)] hover:bg-white transition-colors"
@@ -44,6 +61,7 @@ const FestivalNavbar = () => {
           <span className="hidden md:inline">Contact · {PHONE_DISPLAY}</span>
         </span>
       </a>
+      )}
     </nav>
   );
 };

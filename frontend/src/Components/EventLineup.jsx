@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import { motion, useInView, useReducedMotion } from "framer-motion";
-import { Dumbbell, PartyPopper, GlassWater, Headphones, DoorOpen } from "lucide-react";
+import { Dumbbell, PartyPopper, GlassWater, Headphones } from "lucide-react";
 
 const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
 const BEAM =
@@ -19,57 +19,21 @@ const LINEUP = [
 
 const GatesOpen = ({ reduce }) => (
   <motion.div
-    initial={reduce ? false : { opacity: 0, y: 20, scale: 0.97 }}
-    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+    initial={reduce ? false : { opacity: 0, y: 14 }}
+    whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true, amount: 0.6 }}
-    transition={{ duration: 0.55, ease: "easeOut" }}
-    className="relative mx-auto mt-9 w-full max-w-md overflow-hidden rounded-2xl p-[2px] sm:mt-11 sm:max-w-lg"
+    transition={{ duration: 0.5, ease: "easeOut" }}
+    className="mx-auto mt-9 flex w-fit max-w-full items-center gap-3 rounded-full border border-[#ccf141]/40 bg-[#ccf141]/5 px-5 py-2.5 sm:mt-11 sm:gap-4 sm:px-7 sm:py-3"
   >
-    {/* spinning neon border */}
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-[-150%] animate-[spin_4s_linear_infinite] motion-reduce:animate-none"
-      style={{ background: BEAM }}
-    />
-    <div className="relative flex items-stretch overflow-hidden rounded-[14px] bg-[#0a0a0a]">
-      {/* date tile */}
-      <div className="flex w-20 shrink-0 flex-col items-center justify-center bg-[#ccf141] py-3.5 text-black sm:w-24 sm:py-4">
-        <span className="text-[10px] font-black uppercase tracking-[0.25em] sm:text-xs" style={headingFont}>
-          {GATE.month}
-        </span>
-        <span className="text-4xl font-black leading-none sm:text-5xl" style={headingFont}>
-          {GATE.day}
-        </span>
-        <span className="text-[10px] font-bold tracking-[0.2em] sm:text-xs">{GATE.year}</span>
-      </div>
-
-      {/* ticket perforation */}
-      <div className="relative w-0 border-l-2 border-dashed border-black/60">
-        <span aria-hidden="true" className="absolute -left-[7px] -top-[7px] h-3.5 w-3.5 rounded-full bg-black" />
-        <span aria-hidden="true" className="absolute -bottom-[7px] -left-[7px] h-3.5 w-3.5 rounded-full bg-black" />
-      </div>
-
-      {/* gate time */}
-      <div className="relative flex flex-1 items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.28em] text-white/70 sm:text-xs" style={headingFont}>
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#ccf141] opacity-75 motion-reduce:animate-none" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#ccf141]" />
-            </span>
-            Gates open
-          </p>
-          <p className="mt-1 flex items-baseline gap-1.5 leading-none text-[#ccf141]" style={headingFont}>
-            <span className="text-4xl font-black sm:text-5xl">{GATE.time}</span>
-            <span className="text-xl font-black sm:text-2xl">{GATE.period}</span>
-          </p>
-          <p className="mt-1.5 text-[11px] text-white/55 sm:text-xs">31 December 2026 · Box &amp; Cross Arena</p>
-        </div>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ccf141]/10 text-[#ccf141] sm:h-12 sm:w-12">
-          <DoorOpen className="h-5 w-5 sm:h-6 sm:w-6" />
-        </span>
-      </div>
-    </div>
+    <span className="relative flex h-2 w-2 shrink-0">
+      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#ccf141] opacity-75 motion-reduce:animate-none" />
+      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#ccf141]" />
+    </span>
+    <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-white/60 sm:text-xs">Gates open</span>
+    <span className="text-xl font-black leading-none text-[#ccf141] sm:text-2xl" style={headingFont}>
+      {GATE.time} {GATE.period}
+    </span>
+    <span className="hidden text-xs text-white/45 sm:inline">· {GATE.day} {GATE.month} {GATE.year}</span>
   </motion.div>
 );
 

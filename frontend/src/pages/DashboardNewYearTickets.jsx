@@ -72,7 +72,7 @@ const ScanModal = ({ onClose, onDone }) => {
         };
         tick();
       } catch {
-        setCamErr("Camera not available. Type the ticket code below instead.");
+        setCamErr("Camera not available. Type the ticket number (e.g. BXC-001) below instead.");
       }
     })();
     return () => {
@@ -105,7 +105,7 @@ const ScanModal = ({ onClose, onDone }) => {
             <div className="relative flex-1">
               <Keyboard className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
               <input autoFocus value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="BXC-XXXXXXXX (or use a barcode scanner)"
+                placeholder="Ticket no. e.g. BXC-001 (or scan the QR)"
                 className="w-full rounded-lg border border-white/15 bg-black py-3 pl-9 pr-3 text-sm tracking-wider focus:border-[#ccf141] focus:outline-none" />
             </div>
             <button type="submit" className="rounded-lg bg-[#ccf141] px-4 text-sm font-bold text-black">Check in</button>
@@ -121,7 +121,7 @@ const ScanModal = ({ onClose, onDone }) => {
                 </p>
                 {result.data && (
                   <p className="mt-1 text-sm text-white/75">
-                    {result.data.name} · {result.data.ticketType} · {result.data.checkedInCount}/{result.data.people} in
+                    {result.data.ticketNo ? `${result.data.ticketNo} · ` : ""}{result.data.name}{result.data.city ? ` (${result.data.city})` : ""} · {result.data.ticketType} · {result.data.checkedInCount}/{result.data.people} in
                   </p>
                 )}
               </motion.div>
@@ -168,7 +168,7 @@ const DashboardNewYearTickets = () => {
   const filtered = rows.filter((r) => {
     if (status !== "all" && r.paymentStatus !== status) return false;
     const s = q.trim().toLowerCase();
-    return !s || [r.name, r.phone, r.email, r.ticketCode].some((v) => String(v || "").toLowerCase().includes(s));
+    return !s || [r.name, r.phone, r.email, r.city, r.ticketNo, r.ticketCode].some((v) => String(v || "").toLowerCase().includes(s));
   });
 
   const admit = async (r) => {
@@ -231,7 +231,7 @@ const DashboardNewYearTickets = () => {
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, email or ticket code"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, city or ticket no. (BXC-001)"
             className="w-full rounded-lg border border-white/15 bg-black py-2.5 pl-9 pr-3 text-sm focus:border-[#ccf141] focus:outline-none" />
         </div>
         <select value={status} onChange={(e) => setStatus(e.target.value)}
@@ -248,7 +248,7 @@ const DashboardNewYearTickets = () => {
         <table className="w-full min-w-[1000px] text-left text-sm">
           <thead className="bg-white/[0.05] text-xs uppercase tracking-wide text-white/55">
             <tr>
-              {["Customer", "Contact", "Ticket", "Amount", "Payment", "Ticket code", "WhatsApp", "Attendance", "Booked", ""].map((h) => (
+              {["Customer", "Contact", "Ticket", "Amount", "Payment", "Ticket no.", "WhatsApp", "Attendance", "Booked", ""].map((h) => (
                 <th key={h} className="px-4 py-3 font-semibold">{h}</th>
               ))}
             </tr>
@@ -263,6 +263,7 @@ const DashboardNewYearTickets = () => {
                 <td className="px-4 py-3 font-semibold">{r.name}</td>
                 <td className="px-4 py-3 text-white/75">
                   <div>{r.phone}</div>
+                  {r.city && <div className="text-xs text-white/55">{r.city}</div>}
                   {r.email && <div className="text-xs text-white/45">{r.email}</div>}
                 </td>
                 <td className="px-4 py-3 capitalize">{r.ticketType} · {r.people} {r.people > 1 ? "people" : "person"}</td>
@@ -273,7 +274,7 @@ const DashboardNewYearTickets = () => {
                   </span>
                   {r.razorpayPaymentId && <div className="mt-1 text-[11px] text-white/40">{r.razorpayPaymentId}</div>}
                 </td>
-                <td className="px-4 py-3 font-mono text-xs tracking-wider">{r.ticketCode || "—"}</td>
+                <td className="px-4 py-3"><div className="font-mono text-sm font-bold tracking-wider text-[#ccf141]">{r.ticketNo || (r.ticketCode ? "—" : "—")}</div>{r.ticketCode && <div className="font-mono text-[10px] tracking-wider text-white/35" title="Secret code inside the QR">{r.ticketCode}</div>}</td>
                 <td className="px-4 py-3">
                   {r.paymentStatus === "success" ? (
                     <div>
@@ -323,10 +324,11 @@ const DashboardNewYearTickets = () => {
       {qrFor && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 p-4" onClick={() => setQrFor(null)}>
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-xs rounded-2xl border border-white/10 bg-[#0c0c10] p-6 text-center text-white">
+            <p className="font-mono text-lg font-bold tracking-widest text-[#ccf141]">{qrFor.ticketNo || "—"}</p>
             <p className="font-bold">{qrFor.name}</p>
             <p className="text-xs text-white/55 capitalize">{qrFor.ticketType} · {qrFor.people} people</p>
             <div className="mx-auto mt-4 w-fit rounded-xl bg-white p-2"><TicketQR value={qrFor.ticketCode} size={220} /></div>
-            <p className="mt-3 font-mono tracking-widest">{qrFor.ticketCode}</p>
+            <p className="mt-3 font-mono text-[11px] tracking-widest text-white/40">{qrFor.ticketCode}</p>
             <button onClick={() => setQrFor(null)} className="mt-4 rounded-lg border border-white/20 px-4 py-2 text-sm">Close</button>
           </div>
         </div>

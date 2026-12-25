@@ -172,7 +172,7 @@ const ChooseYourPass = () => {
   const headFirst = words.join(" ");
 
   return (
-    <section className="relative w-full overflow-hidden bg-black px-5 py-12 sm:py-16">
+    <section id="choose-pass" className="relative w-full scroll-mt-16 overflow-hidden bg-black px-5 py-12 sm:scroll-mt-20 sm:py-16">
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ccf141]/10 blur-[110px]" />
 
       <div className="relative mx-auto w-full max-w-5xl">

@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import FestivalNavbar from "../Components/FestivalNavbar";
 import NewYearOfferBanner from "../Components/NewYearOfferBanner";
+import LimitedSlots from "../Components/LimitedSlots";
 import ChooseYourPass from "../Components/ChooseYourPass";
 import DJShowcase from "../Components/DJShowcase";
 import BringYourPeople from "../Components/BringYourPeople";
@@ -82,10 +83,13 @@ const NewYearOffer = () => {
       <LiveBookingToast paused={ticketsInView} />
 
       {/* Same transparent navbar as the festival sales page */}
-      <FestivalNavbar />
+      <FestivalNavbar bookTarget="choose-pass" />
 
       {/* Dynamic New Year Offer Banner Section */}
       <NewYearOfferBanner onReady={markBannerReady} />
+
+      {/* Limited slots + countdown to gates opening */}
+      <LimitedSlots />
 
       {/* Ticket rates */}
       <ChooseYourPass />
