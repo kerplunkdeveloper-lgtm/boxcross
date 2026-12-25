@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView } from "framer-motion";
-import { User } from "lucide-react";
+import { User, WineOff, Zap } from "lucide-react";
 import useNewYearConfig from "../hooks/useNewYearConfig";
 import FillingBadge from "./FillingBadge";
 
@@ -214,12 +214,14 @@ const ChooseYourPass = () => {
           </p>
 
           {display.pillText && (
-          <span className="relative inline-block overflow-hidden rounded-full bg-[#d4ff00] px-6 py-2.5 sm:px-8">
+          <span className="relative inline-block overflow-hidden rounded-full bg-[#d4ff00] px-5 py-2.5 sm:px-8">
             <span
-              className="relative z-10 text-sm font-black uppercase tracking-wide text-black sm:text-lg"
+              className="relative z-10 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-black sm:gap-2.5 sm:text-lg"
               style={headingFont}
             >
+              <WineOff className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" strokeWidth={2.5} aria-hidden="true" />
               {display.pillText}
+              <Zap className="h-4 w-4 shrink-0 fill-black sm:h-5 sm:w-5" strokeWidth={2.5} aria-hidden="true" />
             </span>
             <motion.span
               aria-hidden="true"

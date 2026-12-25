@@ -9,6 +9,7 @@ const BEAM =
   "conic-gradient(from 0deg, transparent 0deg, transparent 220deg, #ccf141 310deg, #ffffff 345deg, #ccf141 360deg)";
 
 // Edit here if the line-up changes
+const DJ_DATE = "31 Dec 2026";
 const DJ_TIME = "10:00 PM";
 
 // Leave blank to play the built-in house beat (synthesised in the browser).
@@ -424,7 +425,7 @@ const DJShowcase = () => {
           <span className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/5 py-1.5 pl-3 pr-4 backdrop-blur">
             <Disc3 className="h-5 w-5 animate-[spin_3s_linear_infinite] text-[#ccf141] motion-reduce:animate-none" />
             <span className="text-xs font-black uppercase tracking-widest sm:text-sm" style={headingFont}>
-              {DJ_TIME} <span className="mx-1 text-[#ccf141]">·</span> DJ &amp; Rave
+              {DJ_DATE} <span className="mx-1 text-[#ccf141]">·</span> {DJ_TIME} <span className="mx-1 text-[#ccf141]">·</span> DJ &amp; Rave
             </span>
           </span>
         </motion.div>

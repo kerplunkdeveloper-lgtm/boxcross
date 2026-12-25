@@ -103,7 +103,7 @@ const LiveBookingToast = ({ enabled = true, paused = false }) => {
   const PassIcon = PASS_ICON[b?.type] || User;
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 bottom-[5.5rem] z-[9960] sm:inset-x-auto sm:bottom-24 sm:left-5 sm:w-[22rem]">
+    <div className="pointer-events-none fixed inset-x-3 bottom-[5rem] z-[9960] sm:inset-x-auto sm:bottom-24 sm:left-5 sm:w-[22rem]">
       <AnimatePresence>
         {b && (
           <motion.div

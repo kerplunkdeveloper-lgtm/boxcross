@@ -50,14 +50,15 @@ const BringYourPeople = () => (
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.4 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
-        className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+        className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:justify-between sm:text-left"
       >
         <h2
-          className="text-4xl sm:text-5xl lg:text-6xl font-black uppercase leading-[0.95] tracking-tight"
+          className="whitespace-nowrap text-[clamp(1.3rem,6.7vw,1.9rem)] sm:whitespace-normal sm:text-5xl lg:text-6xl font-black uppercase leading-[0.95] tracking-tight"
           style={headingFont}
         >
-          <span className="block text-white">Just bring</span>
-          <span className="block text-[#ccf141]">your people.</span>
+          {/* one line on phones, two lines from sm up */}
+          <span className="text-white sm:block">Just bring</span>{" "}
+          <span className="text-[#ccf141] sm:block">your people.</span>
         </h2>
         <span
           className="w-fit shrink-0 rounded-full border border-[#ccf141] bg-[#ccf141]/10 px-4 py-2 text-sm font-black uppercase tracking-widest text-[#ccf141]"

@@ -613,7 +613,7 @@ const PickYourTicket = () => {
                         <input id="ny-consent" type="checkbox" checked={form.consent} onChange={set("consent")} onBlur={touch("consent")}
                           className="h-4 w-4 shrink-0 accent-[#ccf141]" />
                         <span className="text-white/65">
-                          I'm 18+ and agree to be contacted about this booking. My first name and city may appear in the live "just booked" pop-up.
+                          I'm 18+ and OK to be contacted. My first name and city may show in the booking pop-up.
                         </span>
                       </label>
                       {showErr("consent") && <p role="alert" className="mt-1.5 text-xs font-medium text-red-400">{errors.consent}</p>}

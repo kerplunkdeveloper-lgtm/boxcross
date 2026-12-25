@@ -124,25 +124,27 @@ const NewYearOffer = () => {
           }`}
           style={{ fontFamily: '"BrutalTypeBold", Impact, sans-serif' }}
         >
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-4">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 pt-2.5 pb-[max(0.7rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-8 sm:py-4">
             <div className="min-w-0 uppercase leading-tight">
-              <p className="truncate text-[11px] sm:text-sm tracking-[0.15em] text-white/70">Fitness Rave 2027 · 31 Dec · 8 PM</p>
+              <p className="truncate text-xs sm:text-sm tracking-[0.12em] sm:tracking-[0.15em] text-white/70">
+                <span className="hidden sm:inline">Fitness Rave 2027 · </span>31 Dec · 8 PM
+              </p>
               <p className="text-xl sm:text-2xl tracking-wide text-[#d4ff00]">Tickets open</p>
             </div>
             <button
               type="button"
               onClick={goToTickets}
-              className="group flex shrink-0 items-center gap-2 rounded-xl bg-[#d4ff00] px-6 py-3.5 text-base font-bold uppercase tracking-wide text-black shadow-[0_0_24px_rgba(212,255,0,0.35)] transition hover:brightness-110 active:scale-95 sm:px-10 sm:text-lg"
+              className="group flex shrink-0 items-center gap-2 rounded-lg bg-[#d4ff00] px-5 py-3 text-[15px] font-bold uppercase tracking-wide text-black sm:rounded-xl sm:py-3.5 sm:text-base shadow-[0_0_24px_rgba(212,255,0,0.35)] transition hover:brightness-110 active:scale-95 sm:px-10 sm:text-lg"
             >
               Book ticket
-              <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+              <ArrowRight className="h-[18px] w-[18px] transition-transform group-hover:translate-x-1 sm:h-5 sm:w-5" />
             </button>
           </div>
         </div>,
         document.body
       )}
       {/* spacer so the bar never covers the last section */}
-      <div className="h-[calc(5rem+env(safe-area-inset-bottom))]" />
+      <div className="h-[calc(4.5rem+env(safe-area-inset-bottom))] sm:h-[calc(5rem+env(safe-area-inset-bottom))]" />
     </div>
   );
 };
