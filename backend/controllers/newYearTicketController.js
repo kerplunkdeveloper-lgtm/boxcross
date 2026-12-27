@@ -48,7 +48,7 @@ const priceTicket = async (ticketType) => {
   const t = (await cfg.getCatalogue()).tickets[ticketType];
   if (!t) return { error: "Invalid ticket type" };
   // Every pass (stag / couple / group) is a fixed bundle: people and price come from config
-  return { people: t.people, amount: t.price, payable: true };
+  return { people: t.people, amount: t.total, payable: true };
 };
 
 // Mark a ticket paid, issue its code, and send it on WhatsApp.

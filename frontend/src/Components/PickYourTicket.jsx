@@ -29,7 +29,10 @@ import FillingBadge from "./FillingBadge";
 import MarqueeBackground from "./MarqueeBackground";
 
 const headingFont = { fontFamily: '"BrutalTypeBold", Impact, sans-serif' };
-const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+const inr = (n) => {
+  const v = Number(n || 0);
+  return `₹${v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
+};
 const WHATSAPP = "918925556800";
 const HOLD_MS = 20 * 60 * 1000; // checkout window: 20 minutes from reaching the payment step
 const hms = (ms) => {
@@ -187,7 +190,7 @@ const PickYourTicket = () => {
 
   const t = cfg.tickets[type];
   const count = t.people;
-  const total = t.price;
+  const total = t.total ?? t.price; // includes GST, calculated by the server
 
   // A pass card in "Choose your pass" picks the ticket and brings the form into view
   useEffect(() => {
@@ -456,6 +459,7 @@ const PickYourTicket = () => {
                   <div className="shrink-0 sm:mt-3 lg:mt-0 lg:text-right">
                     <p className="text-lg font-black leading-none text-[#ccf141] sm:text-3xl lg:text-2xl" style={headingFont}>
                       {inr(c.price)}
+                      {c.gst > 0 && <span className="ml-1 text-[10px] sm:text-xs">+ GST</span>}
                     </p>
                     {note && <p className="mt-1.5 hidden text-xs text-white/55 sm:block">{note}</p>}
                   </div>
@@ -544,9 +548,10 @@ const PickYourTicket = () => {
                         </button>
                       </p>
                     </div>
-                    <p className="shrink-0 text-xl font-black text-white sm:text-2xl" style={headingFont}>
-                      {inr(total)}
-                    </p>
+                    <div className="shrink-0 text-right">
+                      <p className="text-xl font-black text-white sm:text-2xl" style={headingFont}>{inr(total)}</p>
+                      {t.gst > 0 && <p className="text-[11px] text-white/55">incl. {t.gstPercent}% GST</p>}
+                    </div>
                   </div>
 
                   <div className="mt-4 space-y-3">
@@ -713,6 +718,12 @@ const PickYourTicket = () => {
 
                   <dl className="mt-4 divide-y divide-white/10 border-y border-white/10 text-sm sm:text-base">
                     <div className="flex justify-between py-3"><dt className="text-white/65">Ticket</dt><dd className="font-bold uppercase">{t.label} · {count} {count > 1 ? "people" : "person"}</dd></div>
+                    {t.gst > 0 && (
+                      <>
+                        <div className="flex justify-between py-3"><dt className="text-white/65">Ticket price</dt><dd className="font-bold">{inr(t.price)}</dd></div>
+                        <div className="flex justify-between py-3"><dt className="text-white/65">GST ({t.gstPercent}%)</dt><dd className="font-bold">{inr(t.gst)}</dd></div>
+                      </>
+                    )}
                     <div className="flex items-end justify-between py-4">
                       <dt className="text-white/65">Total</dt>
                       <dd className="text-3xl font-black text-white" style={headingFont}>{inr(total)}</dd>

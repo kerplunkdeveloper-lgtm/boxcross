@@ -7,6 +7,15 @@
 const NewYearRate = require("../models/NewYearRate");
 const NewYearTicket = require("../models/NewYearTicket");
 
+// Added on top of the pass price when the pass shows the "+ GST" label
+const GST_PERCENT = 18;
+
+// Base price in ₹ → GST and payable total, exact to the paisa
+const withGst = (price, showGst) => {
+  const gst = showGst ? Math.round(price * GST_PERCENT) / 100 : 0;
+  return { gst, total: Math.round((price + gst) * 100) / 100 };
+};
+
 const DEFAULT_DISPLAY = {
   heading: "Choose your pass",
   perkLine1: "Unlimited energy",
@@ -103,6 +112,8 @@ async function getCatalogue() {
       price: p.price,
       regularPrice: p.strikePrice > p.price ? p.strikePrice : 0,
       showGst: p.showGst !== false,
+      gstPercent: GST_PERCENT,
+      ...withGst(p.price, p.showGst !== false), // total = what Razorpay charges
       perPerson: false,
       payable: true,
     };
