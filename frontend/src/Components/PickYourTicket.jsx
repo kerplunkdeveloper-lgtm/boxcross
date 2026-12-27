@@ -534,24 +534,21 @@ const PickYourTicket = () => {
                     </motion.div>
                   )}
 
-                  {/* what they are booking */}
-                  <div className={`flex items-center justify-between gap-3 rounded-xl border bg-[#ccf141]/8 px-4 py-3 transition-all duration-500 ${
+                  {/* what they are booking: pass name and rate + GST = total, all on one line */}
+                  <div className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 whitespace-nowrap rounded-xl border bg-[#ccf141]/8 px-3 py-3 transition-all duration-500 sm:px-4 ${
                     flash ? "border-[#ccf141] shadow-[0_0_28px_rgba(204,241,65,0.45)]" : "border-[#ccf141]/30"
                   }`}>
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-2 text-base font-black uppercase leading-tight" style={headingFont}>
-                        <span className="truncate">{t.label} · {count} {count > 1 ? "people" : "person"}</span>
-                        <button type="button"
-                          onClick={() => document.getElementById("ny-ticket-cards")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-                          className="shrink-0 cursor-pointer text-[11px] font-bold normal-case lg:hidden tracking-normal text-[#ccf141] underline underline-offset-2 transition hover:text-white">
-                          Change
-                        </button>
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-xl font-black text-white sm:text-2xl" style={headingFont}>{inr(total)}</p>
-                      {t.gst > 0 && <p className="text-[11px] text-white/55">incl. {t.gstPercent}% GST</p>}
-                    </div>
+                    {/* on phones, tapping the name jumps back to the ticket cards */}
+                    <button type="button"
+                      onClick={() => document.getElementById("ny-ticket-cards")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                      className="cursor-pointer text-sm font-black uppercase underline decoration-[#ccf141] underline-offset-4 sm:text-base lg:cursor-default lg:no-underline"
+                      style={headingFont}>
+                      {t.label}
+                    </button>
+                    <p className="flex items-baseline gap-1.5 text-xs text-white/65 sm:text-sm">
+                      {t.gst > 0 && <span>{inr(t.price)} + {t.gstPercent}% GST =</span>}
+                      <span className="text-lg font-black text-[#ccf141] sm:text-xl" style={headingFont}>{inr(total)}</span>
+                    </p>
                   </div>
 
                   <div className="mt-4 space-y-3">
