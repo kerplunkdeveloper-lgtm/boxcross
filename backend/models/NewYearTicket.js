@@ -11,7 +11,9 @@ const newYearTicketSchema = new mongoose.Schema(
 
     ticketType: { type: String, enum: ["solo", "couple", "group"], required: true },
     people: { type: Number, required: true, min: 1 },
-    amount: { type: Number, default: 0 }, // ₹ (0 for enquiries)
+    amount: { type: Number, default: 0 }, // ₹ actually charged (0 for enquiries)
+    couponCode: { type: String, default: "" }, // coupon used on this booking, if any
+    discount: { type: Number, default: 0 }, // ₹ taken off by the coupon
 
     // pending → success / failed   |   enquiry = "hold my spot" (no payment)
     paymentStatus: {

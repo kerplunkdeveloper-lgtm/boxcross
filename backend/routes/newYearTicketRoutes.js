@@ -6,6 +6,7 @@ const { protect, authorize } = require("../middleware/authMiddleware");
 // Public
 router.get("/config", c.getConfig);
 router.get("/recent", c.getRecent);
+router.post("/coupon", c.checkCoupon);
 router.post("/order", c.createOrder);
 router.post("/verify", c.verifyPayment);
 router.post("/failed", c.markFailed);

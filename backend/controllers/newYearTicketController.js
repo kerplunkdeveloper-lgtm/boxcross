@@ -44,11 +44,15 @@ const makeTicketCode = () => {
 };
 
 // Work out people + amount from the ticket type (never trust the browser)
-const priceTicket = async (ticketType) => {
+const priceTicket = async (ticketType, couponCode) => {
   const t = (await cfg.getCatalogue()).tickets[ticketType];
   if (!t) return { error: "Invalid ticket type" };
   // Every pass (stag / couple / group) is a fixed bundle: people and price come from config
-  return { people: t.people, amount: t.total, payable: true };
+  const priced = { people: t.people, amount: t.total, discount: 0, couponCode: "", payable: true };
+  if (!String(couponCode || "").trim()) return priced;
+  const c = cfg.applyCoupon(couponCode, ticketType, t.total);
+  if (c.error) return { error: c.error, couponError: true };
+  return { ...priced, amount: c.total, discount: c.discount, couponCode: c.code };
 };
 
 // Mark a ticket paid, issue its code, and send it on WhatsApp.
@@ -182,6 +186,15 @@ exports.getRecent = safe(async (req, res) => {
   res.json({ success: true, data });
 });
 
+// @route POST /api/newyear-tickets/coupon   (public) — check a code for a pass
+exports.checkCoupon = safe(async (req, res) => {
+  const { code, ticketType } = req.body || {};
+  if (!String(code || "").trim()) return res.status(400).json({ success: false, message: "Enter a coupon code" });
+  const priced = await priceTicket(ticketType, code);
+  if (priced.error) return res.status(400).json({ success: false, message: priced.error });
+  res.json({ success: true, code: priced.couponCode, discount: priced.discount, total: priced.amount });
+});
+
 // @route POST /api/newyear-tickets/order   (public)
 // Creates the pending ticket + a Razorpay order for the server-calculated amount.
 exports.createOrder = async (req, res) => {
@@ -199,8 +212,10 @@ exports.createOrder = async (req, res) => {
     if (!consent) {
       return res.status(400).json({ success: false, message: "Please confirm you are 18+ and accept the terms" });
     }
-    const priced = await priceTicket(ticketType);
-    if (priced.error) return res.status(400).json({ success: false, message: priced.error });
+    const priced = await priceTicket(ticketType, req.body.couponCode);
+    if (priced.error) {
+      return res.status(400).json({ success: false, message: priced.error, couponError: !!priced.couponError });
+    }
     if (!priced.payable) {
       return res.status(400).json({
         success: false,
@@ -223,6 +238,8 @@ exports.createOrder = async (req, res) => {
       ticketType,
       people: priced.people,
       amount: priced.amount,
+      couponCode: priced.couponCode,
+      discount: priced.discount,
       paymentStatus: "pending",
       consent: true,
     });
@@ -233,7 +250,7 @@ exports.createOrder = async (req, res) => {
         amount: Math.round(priced.amount * 100),
         currency: "INR",
         receipt: `ny_${ticket._id}`,
-        notes: { ticketId: String(ticket._id), ticketType, people: String(priced.people) },
+        notes: { ticketId: String(ticket._id), ticketType, people: String(priced.people), coupon: priced.couponCode },
       });
     } catch (e) {
       console.error("Razorpay order failed:", e?.error?.description || e.message);
@@ -251,7 +268,7 @@ exports.createOrder = async (req, res) => {
       orderId: order.id,
       amount: order.amount,
       currency: order.currency,
-      summary: { ticketType, people: priced.people, total: priced.amount },
+      summary: { ticketType, people: priced.people, discount: priced.discount, total: priced.amount },
     });
   } catch (err) {
     console.error("NewYear createOrder:", err.message);

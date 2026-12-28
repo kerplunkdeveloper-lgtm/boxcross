@@ -267,7 +267,10 @@ const DashboardNewYearTickets = () => {
                   {r.email && <div className="text-xs text-white/45">{r.email}</div>}
                 </td>
                 <td className="px-4 py-3 capitalize">{r.ticketType} · {r.people} {r.people > 1 ? "people" : "person"}</td>
-                <td className="px-4 py-3">{r.amount ? inr(r.amount) : "—"}</td>
+                <td className="px-4 py-3">
+                  {r.amount ? inr(r.amount) : "—"}
+                  {r.couponCode && <div className="text-[11px] font-semibold text-[#ccf141]">{r.couponCode} · −{inr(r.discount)}</div>}
+                </td>
                 <td className="px-4 py-3">
                   <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS[r.paymentStatus]}`}>
                     {r.paymentStatus === "success" ? "Paid" : r.paymentStatus}

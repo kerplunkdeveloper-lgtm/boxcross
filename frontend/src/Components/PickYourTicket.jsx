@@ -24,6 +24,7 @@ import {
   createNewYearEnquiry,
 } from "../api/api";
 import NewYearTicketCard from "./NewYearTicketCard";
+import NewYearCoupon from "./NewYearCoupon";
 import useNewYearConfig, { refreshNewYearConfig } from "../hooks/useNewYearConfig";
 import FillingBadge from "./FillingBadge";
 import MarqueeBackground from "./MarqueeBackground";
@@ -186,11 +187,14 @@ const PickYourTicket = () => {
   const [paying, setPaying] = useState(false);
   const [holding, setHolding] = useState(false);
   const [ticket, setTicket] = useState(null); // paid ticket → shows QR
+  const [coupon, setCoupon] = useState(null); // { code, discount, ticketType } once the server accepts it
   const panelRef = useRef(null);
 
   const t = cfg.tickets[type];
   const count = t.people;
-  const total = t.total ?? t.price; // includes GST, calculated by the server
+  const fullTotal = t.total ?? t.price; // includes GST, calculated by the server
+  const applied = coupon?.ticketType === type ? coupon : null; // a coupon only counts on the pass it was accepted for
+  const total = applied ? Math.round((fullTotal - applied.discount) * 100) / 100 : fullTotal;
 
   // A pass card in "Choose your pass" picks the ticket and brings the form into view
   useEffect(() => {
@@ -294,12 +298,14 @@ const PickYourTicket = () => {
         ticketType: type,
         people: count,
         consent: form.consent,
+        couponCode: applied?.code,
       });
       toast.dismiss(toastId);
 
       // The rate changed after this page last refreshed: don't charge a price the customer hasn't seen
       if (data.amount !== Math.round(total * 100)) {
         markNewYearPaymentFailed({ ticketId: data.ticketId });
+        if (applied) setCoupon({ ...applied, discount: data.summary.discount });
         toast.error(`The price was just updated to ${inr(data.amount / 100)}. Please review and pay again.`, { duration: 6000 });
         refreshNewYearConfig();
         setPaying(false);
@@ -354,6 +360,7 @@ const PickYourTicket = () => {
       });
       rzp.open();
     } catch (e) {
+      if (e.response?.data?.couponError) setCoupon(null);
       toast.error(e.response?.data?.message || e.message || "Could not start the payment", { id: toastId });
       setPaying(false);
     }
@@ -546,7 +553,14 @@ const PickYourTicket = () => {
                       {t.label}
                     </button>
                     <p className="flex items-baseline gap-1.5 text-xs text-white/65 sm:text-sm">
-                      {t.gst > 0 && <span>{inr(t.price)} + {t.gstPercent}% GST =</span>}
+                      {applied ? (
+                        <>
+                          <s className="text-white/45">{inr(fullTotal)}</s>
+                          <span className="font-bold text-[#ccf141]">{applied.code}</span>
+                        </>
+                      ) : (
+                        t.gst > 0 && <span>{inr(t.price)} + {t.gstPercent}% GST =</span>
+                      )}
                       <span className="text-lg font-black text-[#ccf141] sm:text-xl" style={headingFont}>{inr(total)}</span>
                     </p>
                   </div>
@@ -659,22 +673,22 @@ const PickYourTicket = () => {
                     aria-live="off"
                     animate={reduceMotion || expired ? undefined : { boxShadow: ["0 0 8px rgba(204,241,65,0.12)", "0 0 26px rgba(204,241,65,0.45)", "0 0 8px rgba(204,241,65,0.12)"] }}
                     transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-                    className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors duration-500 ${
+                    className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 transition-colors duration-500 sm:px-4 ${
                       expired ? "border-red-500/60 bg-red-500/10" : "border-[#ccf141]/50 bg-[#ccf141]/10"
                     }`}
                   >
-                    <span className="text-sm font-semibold text-white/90 sm:text-[15px]">
+                    <span className="text-[13px] font-semibold text-white/90 sm:text-sm">
                       {expired ? "Time's up, start again" : "Complete your booking in"}
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
-                      <span className="relative flex h-6 w-6 items-center justify-center">
+                      <span className="relative flex h-5 w-5 items-center justify-center">
                         {!expired && (
                           <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-[#ccf141]/30 motion-reduce:animate-none" />
                         )}
-                        <Clock className={`relative h-6 w-6 ${expired ? "text-red-400" : "text-[#ccf141]"}`} strokeWidth={2.25} />
+                        <Clock className={`relative h-5 w-5 ${expired ? "text-red-400" : "text-[#ccf141]"}`} strokeWidth={2.25} />
                       </span>
                       <span
-                        className={`text-xl font-black tabular-nums leading-none sm:text-2xl ${
+                        className={`text-lg font-black tabular-nums leading-none sm:text-xl ${
                           expired
                             ? "text-red-400"
                             : "text-[#ccf141] drop-shadow-[0_0_10px_rgba(204,241,65,0.7)]"
@@ -694,61 +708,104 @@ const PickYourTicket = () => {
                     </span>
                   </motion.div>
 
-                  <h3 className="mt-5 text-[1.4rem] font-black uppercase leading-tight sm:text-2xl" style={headingFont}>Review your booking</h3>
+                  <h3 className="mt-3 text-lg font-black uppercase leading-tight" style={headingFont}>Review your booking</h3>
 
-                  <div className="mt-4 rounded-xl border border-white/10 bg-white/3 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-xs font-bold uppercase tracking-widest text-white/50">Your details</p>
-                      <button type="button" onClick={() => goStep(1)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#ccf141] transition hover:text-white">
-                        <Pencil className="h-3.5 w-3.5" /> Edit
-                      </button>
+                  <div className="mt-2 flex items-center gap-3 rounded-xl border border-white/10 bg-white/3 px-3 py-2">
+                    <User className="h-4 w-4 shrink-0 text-white/40" aria-hidden="true" />
+                    <div className="min-w-0 flex-1 leading-snug">
+                      <p className="truncate text-sm font-semibold">{form.name.trim()}</p>
+                      {/* wraps instead of cutting off: the customer must be able to check their number */}
+                      <p className="flex flex-wrap gap-x-2 text-xs text-white/60">
+                        <span>+91 {form.phone}</span>
+                        {form.email.trim() && <span className="break-all">{form.email.trim()}</span>}
+                      </p>
                     </div>
-                    <dl className="mt-3 space-y-2 text-sm">
-                      <div className="flex items-center gap-3"><User className="h-4 w-4 shrink-0 text-white/40" /><dd className="min-w-0 truncate font-semibold">{form.name.trim()}</dd></div>
-                      <div className="flex items-center gap-3"><Phone className="h-4 w-4 shrink-0 text-white/40" /><dd className="font-semibold">+91 {form.phone}</dd></div>
-                      {form.email.trim() && (
-                        <div className="flex items-center gap-3"><Mail className="h-4 w-4 shrink-0 text-white/40" /><dd className="min-w-0 truncate font-semibold">{form.email.trim()}</dd></div>
-                      )}
-                    </dl>
+                    <button type="button" onClick={() => goStep(1)}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#ccf141] transition hover:text-white">
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </button>
                   </div>
 
-                  <dl className="mt-4 divide-y divide-white/10 border-y border-white/10 text-sm sm:text-base">
-                    <div className="flex justify-between py-3"><dt className="text-white/65">Ticket</dt><dd className="font-bold uppercase">{t.label} · {count} {count > 1 ? "people" : "person"}</dd></div>
-                    {t.gst > 0 && (
-                      <>
-                        <div className="flex justify-between py-3"><dt className="text-white/65">Ticket price</dt><dd className="font-bold">{inr(t.price)}</dd></div>
-                        <div className="flex justify-between py-3"><dt className="text-white/65">GST ({t.gstPercent}%)</dt><dd className="font-bold">{inr(t.gst)}</dd></div>
-                      </>
-                    )}
-                    <div className="flex items-end justify-between py-4">
-                      <dt className="text-white/65">Total</dt>
-                      <dd className="text-3xl font-black text-white" style={headingFont}>{inr(total)}</dd>
+                  {/* the bill, shaped like a ticket stub: lines on top, total under the tear line */}
+                  <div className="mt-2 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.06] to-white/[0.02]">
+                    <dl className="space-y-1.5 px-4 pt-3 text-sm">
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-base font-black uppercase tracking-wide" style={headingFont}>{t.label} pass</dt>
+                        <dd className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white/70">
+                          {count} {count > 1 ? "people" : "person"}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3"><dt className="text-white/60">Ticket price</dt><dd className="font-semibold tabular-nums">{inr(t.price)}</dd></div>
+                      {t.gst > 0 && (
+                        <div className="flex justify-between gap-3"><dt className="text-white/60">GST ({t.gstPercent}%)</dt><dd className="font-semibold tabular-nums">{inr(t.gst)}</dd></div>
+                      )}
+                      <AnimatePresence initial={false}>
+                        {applied && (
+                          <motion.div
+                            key="discount"
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="flex justify-between gap-3 overflow-hidden font-bold text-[#ccf141]"
+                          >
+                            <dt>Coupon {applied.code}</dt>
+                            <dd className="tabular-nums">−{inr(applied.discount)}</dd>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </dl>
+
+                    <div className="relative mt-3" aria-hidden="true">
+                      <div className="mx-4 border-t border-dashed border-white/20" />
+                      <span className="absolute -left-2.5 -top-2.5 h-5 w-5 rounded-full border border-white/10 bg-[#050509]" />
+                      <span className="absolute -right-2.5 -top-2.5 h-5 w-5 rounded-full border border-white/10 bg-[#050509]" />
                     </div>
-                  </dl>
+
+                    <div className="flex items-center justify-between gap-3 px-4 py-2.5" aria-live="polite">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-widest text-white/50">Total payable</p>
+                        {applied && <p className="text-xs text-white/45"><s>{inr(fullTotal)}</s></p>}
+                      </div>
+                      <motion.p
+                        key={total}
+                        initial={reduceMotion ? false : { scale: 0.85, opacity: 0.4 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ type: "spring", stiffness: 320, damping: 18 }}
+                        className="origin-right text-3xl font-black leading-none text-[#ccf141] drop-shadow-[0_0_14px_rgba(204,241,65,0.35)]"
+                        style={headingFont}
+                      >
+                        {inr(total)}
+                      </motion.p>
+                    </div>
+                  </div>
+
+                  {t.acceptsCoupon && (
+                    <NewYearCoupon ticketType={type} applied={applied} onApply={setCoupon} onRemove={() => setCoupon(null)} disabled={paying} />
+                  )}
 
                   {expired ? (
                     <button type="button" onClick={restartCheckout}
-                      className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#ccf141] py-4 text-base font-black uppercase tracking-wide text-[#ccf141] transition hover:bg-[#ccf141] hover:text-black active:scale-[0.99]"
+                      className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#ccf141] py-3 text-base font-black uppercase tracking-wide text-[#ccf141] transition hover:bg-[#ccf141] hover:text-black active:scale-[0.99]"
                       style={headingFont}>
                       Start again
                     </button>
                   ) : (
                   <button type="button" onClick={pay} disabled={paying}
-                    className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#ccf141] py-4 text-base font-black uppercase tracking-wide text-black shadow-[0_10px_30px_-10px_rgba(204,241,65,0.5)] transition hover:bg-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#ccf141] py-3 text-base font-black uppercase tracking-wide text-black shadow-[0_10px_30px_-10px_rgba(204,241,65,0.5)] transition hover:bg-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                     style={headingFont}>
                     {paying ? <><Loader2 className="h-5 w-5 animate-spin" /> Processing…</> : <><Lock className="h-4 w-4" /> Pay {inr(total)} securely</>}
                   </button>
                   )}
 
-                  <button type="button" onClick={() => goStep(1)} disabled={paying}
-                    className="mx-auto mt-3 flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-white/60 transition hover:text-white disabled:opacity-40">
-                    <ArrowLeft className="h-4 w-4" /> Back to details
-                  </button>
-
-                  <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-white/55">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#ccf141]" /> Secure payment via Razorpay (UPI, cards, netbanking)
-                  </p>
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-white/55">
+                    <button type="button" onClick={() => goStep(1)} disabled={paying}
+                      className="flex cursor-pointer items-center gap-1.5 font-semibold text-white/60 transition hover:text-white disabled:opacity-40">
+                      <ArrowLeft className="h-3.5 w-3.5" /> Back to details
+                    </button>
+                    <p className="flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#ccf141]" /> Secure payment via Razorpay
+                    </p>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>

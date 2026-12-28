@@ -343,6 +343,7 @@ export const deleteOfferVideo = (offerKey, slot) =>
 // ── New Year party tickets ──
 export const getNewYearTicketConfig = () => API.get("/newyear-tickets/config", { params: { _t: Date.now() } });
 export const getRecentNewYearBookings = () => API.get("/newyear-tickets/recent");
+export const checkNewYearCoupon = (data) => API.post("/newyear-tickets/coupon", data);
 export const createNewYearOrder = (data) => API.post("/newyear-tickets/order", data);
 export const verifyNewYearPayment = (data) => API.post("/newyear-tickets/verify", data);
 export const markNewYearPaymentFailed = (data) => API.post("/newyear-tickets/failed", data);

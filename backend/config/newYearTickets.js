@@ -16,6 +16,22 @@ const withGst = (price, showGst) => {
   return { gst, total: Math.round((price + gst) * 100) / 100 };
 };
 
+// Coupon codes. Checked on the server only: the codes are never sent to the browser.
+// off = flat ₹ taken off the total (after GST), passes = ticket types it works on
+const COUPONS = {
+  BXCTRIBE: { off: 379.82, passes: ["solo"] }, // Stag: ₹1,178.82 → ₹799
+};
+
+const applyCoupon = (code, ticketType, total) => {
+  const key = String(code || "").trim().toUpperCase();
+  const coupon = Object.hasOwn(COUPONS, key) ? COUPONS[key] : null;
+  if (!coupon) return { error: "Invalid coupon code" };
+  if (!coupon.passes.includes(ticketType)) return { error: "This coupon doesn't work on this pass" };
+  const payable = Math.round((total - coupon.off) * 100) / 100;
+  if (payable < 1) return { error: "This coupon can't be used on this price" };
+  return { code: key, discount: coupon.off, total: payable };
+};
+
 const DEFAULT_DISPLAY = {
   heading: "Choose your pass",
   perkLine1: "Unlimited energy",
@@ -114,6 +130,7 @@ async function getCatalogue() {
       showGst: p.showGst !== false,
       gstPercent: GST_PERCENT,
       ...withGst(p.price, p.showGst !== false), // total = what Razorpay charges
+      acceptsCoupon: Object.values(COUPONS).some((x) => x.passes.includes(k)), // show the coupon box
       perPerson: false,
       payable: true,
     };
@@ -127,4 +144,4 @@ async function getCatalogue() {
   };
 }
 
-module.exports = { getCatalogue, loadRates, getAvailability, countSold, DEFAULT_DISPLAY, DEFAULT_PASSES, DEFAULT_FILL, KEYS };
+module.exports = { getCatalogue, applyCoupon, loadRates, getAvailability, countSold, DEFAULT_DISPLAY, DEFAULT_PASSES, DEFAULT_FILL, KEYS };
